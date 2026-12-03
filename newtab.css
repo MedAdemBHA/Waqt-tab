@@ -753,3 +753,8 @@ body.zen .mix-info, body.zen .mix-new { display: none; }
 /* Timer island side: physical right or left, whatever the language direction. */
 .side-drawer.right { right: max(22px, calc((100vw - 1320px) / 2 + 22px)); left: auto; transform-origin: top right; clip-path: inset(0 0 calc(100% - 46px) calc(100% - 120px) round 23px); }
 .side-drawer.left { right: auto; left: max(22px, calc((100vw - 1320px) / 2 + 22px)); transform-origin: top left; clip-path: inset(0 calc(100% - 120px) calc(100% - 46px) 0 round 23px); }
+
+/* Arabic: small mono labels fall back to Cairo, and letter spacing never splits joined letters. */
+:root[dir="rtl"] { --f-mono: "DM Mono", "Cairo", ui-monospace, monospace; }
+:root[dir="rtl"] body * { letter-spacing: 0 !important; }
+:root[dir="rtl"] .ring .lbl { font-family: var(--f-body); font-size: 12px; }

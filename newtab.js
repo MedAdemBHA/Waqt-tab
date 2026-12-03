@@ -59,6 +59,11 @@ const TAGS = { Artifact: "lilac", App: "blue", Work: "coral", Learn: "mint", Lif
 const COLS = ["ideas", "next", "building", "shipped"];
 const RECITERS = [["ar.alafasy", "Mishary Alafasy", 128], ["ar.husary", "Mahmoud Al-Husary", 128], ["ar.minshawi", "Al-Minshawi", 128], ["ar.abdulbasitmurattal", "Abdul Basit", 64], ["ar.mahermuaiqly", "Maher Al-Muaiqly", 128], ["ar.abdurrahmaansudais", "As-Sudais", 64], ["ar.saoodshuraym", "Ash-Shuraym", 64], ["ar.hudhaify", "Ali Al-Hudhaify", 128], ["ar.muhammadayyoub", "Muhammad Ayyub", 128], ["ar.ahmedajamy", "Ahmed Al-Ajamy", 128], ["ar.shaatree", "Abu Bakr Ash-Shatri", 128], ["ar.abdullahbasfar", "Abdullah Basfar", 192], ["ar.hanirifai", "Hani Ar-Rifai", 64], ["ar.muhammadjibreel", "Muhammad Jibreel", 128]];
 
+const RECITER_AR = {"ar.alafasy": "مشاري العفاسي", "ar.husary": "محمود خليل الحصري", "ar.minshawi": "محمد صديق المنشاوي", "ar.abdulbasitmurattal": "عبد الباسط عبد الصمد", "ar.mahermuaiqly": "ماهر المعيقلي", "ar.abdurrahmaansudais": "عبد الرحمن السديس", "ar.saoodshuraym": "سعود الشريم", "ar.hudhaify": "علي الحذيفي", "ar.muhammadayyoub": "محمد أيوب", "ar.ahmedajamy": "أحمد العجمي", "ar.shaatree": "أبو بكر الشاطري", "ar.abdullahbasfar": "عبد الله بصفر", "ar.hanirifai": "هاني الرفاعي", "ar.muhammadjibreel": "محمد جبريل"};
+const reciterName = (id, name) => (S().lang === "ar" && RECITER_AR[id]) || name;
+// Hours and minutes in the page language: 1h 05m · 1 h 05 · ١ س ٠٥ د
+const hm = min => { const h = Math.floor(min / 60), m = min % 60; return digits(S().lang === "ar" ? `${h} س ${pad(m)} د` : S().lang === "fr" ? `${h} h ${pad(m)}` : `${h}h ${pad(m)}m`); };
+
 const CARDS = ["hero", "verse", "athkar", "wird", "pomo", "today", "yt"];
 function cleanLayout(l) {
   const D = MZ_DEFAULTS.settings.layout, seen = new Set(), keep = a => (Array.isArray(a) ? a : []).filter(id => CARDS.includes(id) && !seen.has(id) && seen.add(id));
@@ -72,6 +77,8 @@ function normalize(m) {
   const D = MZ_DEFAULTS;
   m = m || structuredClone(D);
   m.settings = { ...D.settings, ...(m.settings || {}) };
+  // 1.3: Arabic pages read the Arabic tafsir instead of the English translation (once).
+  if (!m.settings.trV) { if (m.settings.lang === "ar" && m.settings.translation === "en.sahih") m.settings.translation = "ar.muyassar"; m.settings.trV = 1; }
   m.settings.widgets = { ...D.settings.widgets, ...(m.settings.widgets || {}) };
   m.settings.wird = { ...D.settings.wird, ...(m.settings.wird || {}) };
   m.settings.sound = { ...D.settings.sound, ...(m.settings.sound || {}) };
@@ -124,7 +131,7 @@ function nextPrayer(now = new Date()) {
   const tm = new Date(now); tm.setDate(tm.getDate() + 1);
   return { key: "fajr", at: prayerDay(tm).fajr, times: t, tomorrow: true };
 }
-const countText = ms => { const m = Math.max(0, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${pad(m % 60)}m` : `${m} min`; };
+const countText = ms => { const m = Math.max(0, Math.ceil(ms / 60000)); return m >= 60 ? hm(m) : digits(`${m} ${T("min_short")}`); };
 const lang2 = () => ({ en: "en", fr: "fr", ar: "ar" }[S().lang] || "en");
 const numSys = () => (S().digits === "arab" ? "arab" : "latn");
 const locale = () => `${lang2()}-u-nu-${numSys()}`;
@@ -340,21 +347,21 @@ async function loadVerse(n) {
 }
 function renderPlayer() { // the verse as a mushaf page: surah band, details, where it sits in the Quran
   const v = player.data, a = player.audio, reciting = a && !a.paused, isDay = v.n === dayAyah(), ar = S().lang === "ar";
-  const n = x => (ar ? arNum(x) : x), hizb = Math.ceil((v.hq || 0) / 4);
+  const n = x => digits(x), hizb = Math.ceil((v.hq || 0) / 4);
   const fact = (label, val, of, pct) => `<div class="fact"><span>${esc(label)}</span><b>${n(val)}<small> / ${n(of)}</small></b><i style="--p:${Math.max(3, Math.min(100, pct))}%"></i></div>`;
   const el = $("#verse"); el.className = `card verse mushaf${reciting ? " reciting" : ""}`;
   el.innerHTML = `
     <header class="surah-band"><h2 lang="ar" dir="rtl">${esc(v.surahAr)}</h2></header>
     <div class="mushaf-meta">
       <span class="sticker ${isDay ? "s-lilac" : "s-mint"}">${esc(isDay ? T("verse_day") : T("reading"))}</span>
-      <span class="meta-line"><b>${esc(v.surahEn)}</b>${v.surahTr ? ` · ${esc(v.surahTr)}` : ""}${v.rev ? ` · ${esc(T(v.rev === "Medinan" ? "medinan" : "meccan"))}` : ""}${v.sajda ? ` · <span class="sajda">۩ ${esc(T("sajda"))}</span>` : ""}</span>
+      <span class="meta-line">${ar ? `<b lang="ar">${esc(v.surahAr)}</b> · ${esc(digits(v.surahNum))}` : `<b>${esc(v.surahEn)}</b>${v.surahTr ? ` · ${esc(v.surahTr)}` : ""}`}${v.rev ? ` · ${esc(T(v.rev === "Medinan" ? "medinan" : "meccan"))}` : ""}${v.sajda ? ` · <span class="sajda">۩ ${esc(T("sajda"))}</span>` : ""}</span>
       <span class="row">
         <button class="icon-btn small" data-act="verse-copy" aria-label="${esc(T("copy"))}" title="${esc(T("copy"))}">${ICON.copy}</button>
         <a class="icon-btn small" href="https://quran.com/${v.surahNum}/${v.ayah}" target="_blank" rel="noopener" aria-label="${esc(T("read"))}" title="${esc(T("read"))}">${ICON.open}</a>
       </span>
     </div>
     <p class="ar" lang="ar" dir="rtl">${esc(v.ar)} <span class="ayah-no">${arNum(v.ayah)}</span></p>
-    ${v.tr ? `<p class="tr">${esc(v.tr)}</p>` : ""}
+    ${v.tr ? `<p class="tr" dir="auto" lang="${esc(v.ed.split(".")[0])}">${esc(v.tr)}</p>` : ""}
     <div class="facts">
       ${fact(T("juz", { n: "" }).trim(), v.juz || 1, 30, ((v.juz || 1) / 30) * 100)}
       ${fact(T("hizb", { n: "" }).trim(), hizb || 1, 60, ((hizb || 1) / 60) * 100)}
@@ -364,7 +371,7 @@ function renderPlayer() { // the verse as a mushaf page: surah band, details, wh
     <footer class="recite">
       <button class="icon-btn nav" data-act="ayah-prev" aria-label="${esc(T("prev_ayah"))}" title="${esc(T("prev_ayah"))}">${ICON.chev}</button>
       <button class="listen-pill ${reciting ? "on" : ""}" data-act="verse-play"><span class="fill" id="plBar"></span><span class="lbl">${reciting ? ICON.pause : ICON.play}<span>${esc(reciting ? T("pause") : T("listen"))}</span></span></button>
-      <select class="mini-select reciter-pick" data-set="reciter" aria-label="${esc(T("reciter"))}" title="${esc(T("reciter"))}">${RECITERS.map(([id, n]) => opt(id, S().reciter, n)).join("")}</select>
+      <select class="mini-select reciter-pick" data-set="reciter" aria-label="${esc(T("reciter"))}" title="${esc(T("reciter"))}">${RECITERS.map(([id, n]) => opt(id, S().reciter, reciterName(id, n))).join("")}</select>
       <button class="icon-btn nav fwd" data-act="ayah-next" aria-label="${esc(T("next_ayah"))}" title="${esc(T("next_ayah"))}">${ICON.chev}</button>
       <label class="keep" title="${esc(T("keep_playing"))}"><input type="checkbox" data-act="ayah-loop" ${player.loop ? "checked" : ""}><span>${esc(T("keep_playing"))}</span></label>
     </footer>`;
@@ -466,7 +473,7 @@ function renderPomo() {
     ${running ? `<span class="sticker s-yellow tilt corner">${esc(pomo.mode === "focus" ? T("focus") : T("brk"))}</span>` : ""}
     <div class="card-head">
       <div class="seg" role="group" aria-label="${esc(T("timer_mode"))}">${[["focus", T("focus")], ["short", T("brk")], ["long", T("long")]].map(([m, l]) => `<button data-act="pomo-mode" data-mode="${m}" aria-pressed="${pomo.mode === m}">${esc(l)}</button>`).join("")}</div>
-      <span class="pill" title="${esc(T("focus_today"))}">🍅 ${Math.floor(today.focusMin / 60)}h ${pad(today.focusMin % 60)}m</span>
+      <span class="pill" title="${esc(T("focus_today"))}">🍅 ${hm(today.focusMin)}</span>
     </div>
     <div class="pomo-body">
       <div class="ring ${pomo.mode === "focus" ? "" : "break"}">
@@ -931,8 +938,8 @@ function openSettings(focus) {
       <div class="section"><h3>${esc(T("verse_look"))}</h3>
         <div class="form-row">
           <label class="field">${esc(T("show"))}<select data-set="inspiration">${opt("quran", s.inspiration, T("sh_quran"))}${opt("reminders", s.inspiration, T("sh_reminders"))}${opt("both", s.inspiration, T("sh_both"))}</select></label>
-          <label class="field">${esc(T("translation"))}<select data-set="translation">${opt("en.sahih", s.translation, "English")}${opt("fr.hamidullah", s.translation, "Français")}${opt("none", s.translation, "العربية فقط")}</select></label>
-          <label class="field">${esc(T("reciter"))}<select data-set="reciter">${RECITERS.map(([id, n]) => opt(id, s.reciter, n)).join("")}</select></label>
+          <label class="field">${esc(T("translation"))}<select data-set="translation">${opt("en.sahih", s.translation, "English")}${opt("fr.hamidullah", s.translation, "Français")}${opt("ar.muyassar", s.translation, "التفسير الميسر")}${opt("none", s.translation, "العربية فقط")}</select></label>
+          <label class="field">${esc(T("reciter"))}<select data-set="reciter">${RECITERS.map(([id, n]) => opt(id, s.reciter, reciterName(id, n))).join("")}</select></label>
         </div>
         <div class="form-row">
           <label class="field">${esc(T("theme_label"))}<select data-set="theme">${opt("auto", s.theme, T("theme_auto"))}${opt("light", s.theme, T("theme_light"))}${opt("dark", s.theme, T("theme_dark"))}</select></label>
@@ -977,7 +984,10 @@ function widgetChanged(key, on) {
   W()[key] = on; save(); applyLayout();
   ({ links: renderLinks, mixes: renderMixes, athkar: renderAthkar, verse: () => loadVerse(), timer: renderPomo, today: renderToday, youtube: renderYt, wird: renderWird })[key]?.();
 }
-function setLang(l) { S().lang = l; save(); applyLang(); renderAll(); if (player.data) renderPlayer(); else loadVerse(); openSettings(); }
+const TR_FOR = { en: "en.sahih", fr: "fr.hamidullah", ar: "ar.muyassar" };
+// The verse translation follows the page language, unless the user turned it off.
+function trFollow(l) { if (S().translation !== "none" && Object.values(TR_FOR).includes(S().translation) && S().translation !== TR_FOR[l]) { S().translation = TR_FOR[l]; player.cache.clear(); player.data = null; return true; } return false; }
+function setLang(l) { const reload = trFollow(l); S().lang = l; save(); applyLang(); renderAll(); if (player.data && !reload) renderPlayer(); else loadVerse(); openSettings(); }
 function locate(onDone) {
   if (!navigator.geolocation) { toast(T("location_na")); return; }
   navigator.geolocation.getCurrentPosition(pos => {
@@ -1075,7 +1085,7 @@ const A = {
     save(); renderSubbar(); renderView(); openSettings("#spacesSection");
   },
   lang: el => setLang(el.dataset.lang),
-  "ob-lang": el => { S().lang = el.dataset.lang; S().name = $("#obName")?.value || S().name; applyLang(); renderAll(); showOnboarding(); },
+  "ob-lang": el => { trFollow(el.dataset.lang); S().lang = el.dataset.lang; S().name = $("#obName")?.value || S().name; applyLang(); renderAll(); showOnboarding(); },
   tab: el => { todayTab = el.dataset.tab; renderToday(); (todayTab === "notes" ? $("#notesArea") : $("#taskInput"))?.focus(); },
   pray: el => togglePrayed(el.dataset.key),
   "verse-play": playAyah,
