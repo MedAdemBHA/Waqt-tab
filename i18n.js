@@ -396,3 +396,7 @@ Object.assign(MZ_I18N.ar, { vp_pick: "اختر السورة والآية", vp_su
 Object.assign(MZ_I18N.en, { ph_lake: "Mountain lake", ph_forest: "Misty forest", ph_dunes: "Dunes", ph_ocean: "Open sea", ph_hills: "Green hills", ph_milkyway: "Milky Way", ph_sunrise: "Sunrise valley", ph_snow: "Snow peaks" });
 Object.assign(MZ_I18N.fr, { ph_lake: "Lac de montagne", ph_forest: "Forêt brumeuse", ph_dunes: "Dunes", ph_ocean: "Pleine mer", ph_hills: "Collines vertes", ph_milkyway: "Voie lactée", ph_sunrise: "Vallée à l'aube", ph_snow: "Sommets enneigés" });
 Object.assign(MZ_I18N.ar, { ph_lake: "بحيرة جبلية", ph_forest: "غابة ضبابية", ph_dunes: "كثبان رملية", ph_ocean: "البحر المفتوح", ph_hills: "تلال خضراء", ph_milkyway: "درب التبانة", ph_sunrise: "وادٍ عند الشروق", ph_snow: "قمم ثلجية" });
+
+Object.assign(MZ_I18N.en, { vf_open: "Full screen", vf_close: "Close full screen" });
+Object.assign(MZ_I18N.fr, { vf_open: "Plein écran", vf_close: "Quitter le plein écran" });
+Object.assign(MZ_I18N.ar, { vf_open: "ملء الشاشة", vf_close: "إغلاق ملء الشاشة" });

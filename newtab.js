@@ -398,11 +398,12 @@ function renderPlayer() { // the verse as a mushaf page: surah band, details, wh
       <span class="meta-line">${ar ? `<b lang="ar">${esc(v.surahAr)}</b> · ${esc(digits(v.surahNum))}` : `<b>${esc(v.surahEn)}</b>${v.surahTr ? ` · ${esc(v.surahTr)}` : ""}`}${v.rev ? ` · ${esc(T(v.rev === "Medinan" ? "medinan" : "meccan"))}` : ""}${v.sajda ? ` · <span class="sajda">۩ ${esc(T("sajda"))}</span>` : ""}</span>
       <span class="row">
         <button class="icon-btn small" data-act="verse-pick" aria-label="${esc(T("vp_pick"))}" title="${esc(T("vp_pick"))}" aria-expanded="${versePick}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h10M5 18h6"/><circle cx="18" cy="17" r="3"/><path d="M20.2 19.2L22 21"/></svg></button>
+        <button class="icon-btn small" data-act="verse-fs" aria-label="${esc(T("vf_open"))}" title="${esc(T("vf_open"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
         <button class="icon-btn small" data-act="verse-copy" aria-label="${esc(T("copy"))}" title="${esc(T("copy"))}">${ICON.copy}</button>
         <a class="icon-btn small" href="https://quran.com/${v.surahNum}/${v.ayah}" target="_blank" rel="noopener" aria-label="${esc(T("read"))}" title="${esc(T("read"))}">${ICON.open}</a>
       </span>
     </div>
-    <p class="ar${v.ar.length > 520 ? " xlong" : v.ar.length > 260 ? " long" : ""}" lang="ar" dir="rtl">${esc(v.ar)} <span class="ayah-no">${arNum(v.ayah)}</span></p>
+    <p class="ar${v.ar.length > 520 ? " xlong" : v.ar.length > 260 ? " long" : ""}" lang="ar" dir="rtl">${ayahWords(v)} <span class="ayah-no">${arNum(v.ayah)}</span></p>
     ${v.tr ? `<p class="tr" dir="auto" lang="${esc(v.ed.split(".")[0])}">${esc(v.tr)}</p>` : ""}
     <div class="facts">
       ${fact(T("juz", { n: "" }).trim(), v.juz || 1, 30, ((v.juz || 1) / 30) * 100)}
@@ -418,11 +419,107 @@ function renderPlayer() { // the verse as a mushaf page: surah band, details, wh
       <label class="keep" title="${esc(T("keep_playing"))}"><input type="checkbox" data-act="ayah-loop" ${player.loop ? "checked" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>${esc(T("keep_playing"))}</span></label>
     </footer>`;
   updateProgress();
+  if (verseFs) renderVerseFs();
 }
-function updateProgress() {
-  const a = player.audio, b = $("#plBar");
-  if (b) b.style.inlineSize = a && a.duration ? `${(a.currentTime / a.duration) * 100}%` : "0%";
+function updateProgress() { paintFollow(); }
+// Follow along: the word being recited lights up. The audio has no word timings, so each word gets
+// a share of the clip by its letter count (a close estimate, not exact). Click a word to jump there.
+function ayahWords(v) { return v.ar.split(/\s+/).filter(Boolean).map((w, i) => `<span class="vw" data-w="${i}">${esc(w)}</span>`).join(" "); }
+function wordCuts(v) {
+  if (v._cuts) return v._cuts;
+  const ws = v.ar.split(/\s+/).filter(Boolean);
+  const wt = ws.map(w => { const letters = w.replace(/[ً-ٰٟۖ-ۭـ]/g, "").length; return letters + 1.5 + (/[ۖ-ۜ]/.test(w) ? 4 : 0); });
+  const tot = wt.reduce((a, b) => a + b, 0) || 1; let acc = 0;
+  return (v._cuts = wt.map(x => (acc += x) / tot));
 }
+const ayahSpan = d => { const lead = Math.min(0.6, d * 0.05), tail = Math.min(1, d * 0.07); return [lead, Math.max(0.1, d - lead - tail)]; };
+function wordAt(v, t, d) {
+  const [lead, len] = ayahSpan(d), f = (t - lead) / len, cuts = wordCuts(v);
+  if (f <= 0) return 0;
+  const i = cuts.findIndex(c => f < c); return i < 0 ? cuts.length - 1 : i;
+}
+function wordStart(v, i, d) { const [lead, len] = ayahSpan(d), cuts = wordCuts(v); return lead + (i ? cuts[i - 1] : 0) * len; }
+let followRaf = 0, followCur = -2;
+function paintFollow() {
+  const a = player.audio, v = player.data;
+  const pct = a && a.duration ? `${(a.currentTime / a.duration) * 100}%` : "0%";
+  for (const b of $$("#plBar, #vfBar")) b.style.inlineSize = pct;
+  if (!v) return;
+  const live = a && a._n === v.n && a.duration && !a.ended && (a.currentTime > 0 || !a.paused);
+  const cur = live ? wordAt(v, a.currentTime, a.duration) : -1;
+  for (const p of $$(".verse .ar, .vf-ar")) {
+    p.classList.toggle("following", cur >= 0);
+    for (const w of p.querySelectorAll(".vw")) { const i = Number(w.dataset.w); w.classList.toggle("on", i === cur); w.classList.toggle("done", i < cur); }
+  }
+  if (cur !== followCur && cur >= 0) { const w = $(`#verseFs .vw[data-w="${cur}"]`); w?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+  followCur = cur;
+}
+function follow() {
+  cancelAnimationFrame(followRaf);
+  const step = () => { paintFollow(); const a = player.audio; if (a && !a.paused && !a._dead) followRaf = requestAnimationFrame(step); };
+  step();
+}
+// play / pause only touch the buttons, so a selection in the verse is not lost
+function syncPlayUI() {
+  const a = player.audio, on = !!(a && !a.paused);
+  $("#verse")?.classList.toggle("reciting", on);
+  for (const b of $$('[data-act="verse-play"]')) {
+    b.classList.toggle("on", on);
+    const l = b.querySelector(".lbl");
+    if (l) l.innerHTML = `${on ? ICON.pause : ICON.play}<span>${esc(T(on ? "pause" : "listen"))}</span>`;
+    else { b.innerHTML = on ? ICON.pause : ICON.play; b.setAttribute("aria-label", T(on ? "pause" : "listen")); }
+  }
+  paintFollow();
+}
+document.addEventListener("click", e => {
+  const w = e.target.closest?.(".vw"); if (!w) return;
+  const sel = getSelection(); if (sel && !sel.isCollapsed) return;
+  const a = player.audio, v = player.data;
+  if (!a || !v || a._n !== v.n || !a.duration) return;
+  a.currentTime = wordStart(v, Number(w.dataset.w), a.duration); paintFollow();
+});
+// Full screen: one ayah, large, on the home photo or the mushaf paper.
+let verseFs = false, vfFull = false;
+function renderVerseFs() {
+  const v = player.data; if (!verseFs || !v) return;
+  let el = $("#verseFs"), fresh = false;
+  if (!el) { el = document.createElement("div"); el.id = "verseFs"; el.className = "verse-fs"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); document.body.append(el); fresh = true; }
+  const pb = document.documentElement.classList.contains("photo-bg") ? $(".page-bg")?.style.backgroundImage || "" : "";
+  el.classList.toggle("photo", !!pb); el.style.setProperty("--vf-img", pb || "none");
+  const a = player.audio, on = !!(a && !a.paused && a._n === v.n), ar = S().lang === "ar";
+  el.setAttribute("aria-label", `${v.surahEn} ${v.surahNum}:${v.ayah}`);
+  const size = v.ar.length > 520 ? " xlong" : v.ar.length > 260 ? " long" : "";
+  el.innerHTML = `
+    <header class="vf-top">
+      <span class="vf-surah" lang="ar" dir="rtl">${esc(v.surahAr)}</span>
+      <span class="vf-meta">${ar ? `${esc(digits(v.surahNum))}:${esc(digits(v.ayah))}` : `${esc(v.surahEn)} · ${v.surahNum}:${v.ayah}`}</span>
+      <button class="vf-btn vf-x" data-act="verse-fs" aria-label="${esc(T("vf_close"))}" title="${esc(T("vf_close"))} (Esc)">${ICON.x}</button>
+    </header>
+    <main class="vf-body">
+      <p class="ar vf-ar${size}" lang="ar" dir="rtl">${ayahWords(v)} <span class="ayah-no">${arNum(v.ayah)}</span></p>
+      ${v.tr ? `<p class="tr vf-tr" dir="auto" lang="${esc(v.ed.split(".")[0])}">${esc(v.tr)}</p>` : ""}
+    </main>
+    <footer class="vf-bar">
+      <button class="vf-btn vf-nav" data-act="ayah-prev" aria-label="${esc(T("prev_ayah"))}" title="${esc(T("prev_ayah"))}">${ICON.prev}</button>
+      <button class="vf-btn vf-play ${on ? "on" : ""}" data-act="verse-play" aria-label="${esc(T(on ? "pause" : "listen"))}">${on ? ICON.pause : ICON.play}</button>
+      <button class="vf-btn vf-nav fwd" data-act="ayah-next" aria-label="${esc(T("next_ayah"))}" title="${esc(T("next_ayah"))}">${ICON.next}</button>
+    </footer>
+    <div class="vf-prog"><i id="vfBar"></i></div>`;
+  paintFollow();
+  if (fresh) el.querySelector(".vf-play")?.focus();
+}
+function verseFsOpen(open) {
+  verseFs = open;
+  if (open) {
+    renderVerseFs();
+    document.documentElement.requestFullscreen?.().then(() => { vfFull = true; }).catch(() => {});
+  } else {
+    $("#verseFs")?.remove();
+    if (vfFull && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    vfFull = false; $('#verse [data-act="verse-fs"]')?.focus();
+  }
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && verseFs && vfFull) { vfFull = false; verseFsOpen(false); } });
 function stopAudio() { const a = player.audio; if (!a) return; a._dead = true; player.audio = null; a.pause(); a.removeAttribute("src"); a.load(); }
 function playAyah() {
   const v = player.data; if (!v) return;
@@ -432,7 +529,7 @@ function playAyah() {
   const a = new Audio(`https://cdn.islamic.network/quran/audio/${br}/${ed}/${v.n}.mp3`); a._n = v.n;
   a.volume = Number(S().sound.volume) || 0.8;
   const live = fn => () => { if (!a._dead) fn(); };
-  a.addEventListener("play", live(renderPlayer)); a.addEventListener("pause", live(renderPlayer));
+  a.addEventListener("play", live(() => { syncPlayUI(); follow(); })); a.addEventListener("pause", live(syncPlayUI));
   a.addEventListener("play", () => audioFocus("quran", true)); for (const ev of ["pause", "ended", "error"]) a.addEventListener(ev, () => audioFocus("quran", false));
   a.addEventListener("timeupdate", live(updateProgress));
   a.addEventListener("ended", live(async () => { if (player.loop) { await loadVerse(player.n + 1); playAyah(); } else renderPlayer(); }));
@@ -1668,6 +1765,7 @@ const A = {
   "vp-step": el => { const i = $("#vpA"); if (!i) return; i.value = Math.max(1, Math.min(Number(i.max) || 1, (Number(i.value) || 1) + Number(el.dataset.d))); },
   "vp-quick": el => { versePick = false; stopAudio(); loadVerse(mzAyahN(Number(el.dataset.s), 1)); },
   "verse-today": async () => { versePick = false; stopAudio(); await loadVerse(dayAyah()); },
+  "verse-fs": () => verseFsOpen(!verseFs),
   "verse-copy": async () => { const v = player.data; if (!v) return; try { await navigator.clipboard.writeText(`${v.ar}\n\n${v.tr}\n— ${v.surahEn} ${v.surahNum}:${v.ayah}`); toast(T("verse_copied")); } catch { toast(T("copy_failed")); } },
   "reminder-next": () => { reminderShift++; renderReminder(); },
   "wird-log": el => logPages(Number(el.dataset.n)),
@@ -1769,6 +1867,14 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("keydown", e => {
   if (ddOpen) return;
+  if (verseFs) {
+    const tag = document.activeElement?.tagName || "", rtl = document.documentElement.dir === "rtl";
+    if (e.key === "Escape") { e.preventDefault(); verseFsOpen(false); return; }
+    if (e.key === " " && !/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(tag)) { e.preventDefault(); playAyah(); return; }
+    if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) { e.preventDefault(); A["ayah-next"](); return; }
+    if (e.key === (rtl ? "ArrowRight" : "ArrowLeft")) { e.preventDefault(); A["ayah-prev"](); return; }
+    return;
+  }
   if (athView && $(".ath-modal")) {
     if (e.key === " " || e.key === "Enter") { if (!e.target.closest?.("button") || e.target.closest(".ath-tap")) { e.preventDefault(); athTap(); return; } }
     const rtl = document.documentElement.dir === "rtl";
