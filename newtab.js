@@ -188,6 +188,8 @@ function slotFor(id) {
     ${CARD_WIDGET[id] ? `<button class="icon-btn small" data-act="lay-hide" data-card="${id}">👁</button>` : ""}</div>`);
   return slot;
 }
+// The wird is part of the Quran card and tasks/notes are part of Projects, so their own home cards stay hidden.
+const HOME_MERGED = ["wird", "today"];
 function applyLayout() {
   const w = W(), today = S().view === "today" || !!S().zen, L = S().layout;
   document.body.classList.toggle("zen", !!S().zen);
@@ -204,6 +206,7 @@ function applyLayout() {
   $("#timerDrawer").classList.toggle("left", S().timerSide === "left"); $("#timerDrawer").classList.toggle("right", S().timerSide !== "left");
   for (const [col, ids] of [[main, L.main], [side, L.side]]) for (const id of ids) {
     if (id === "pomo" && docked) continue;
+    if (HOME_MERGED.includes(id)) { const el = document.getElementById(id); if (el && !el.closest("#v-projects")) { el.hidden = true; if (el.parentElement.classList.contains("slot")) el.parentElement.hidden = true; } continue; }
     const slot = slotFor(id); if (!slot) continue;
     if (slot.parentElement !== col || col.lastElementChild !== slot) col.append(slot);
     const on = shown(id); slot.hidden = !on && !editing; slot.classList.toggle("is-off", !on);
@@ -347,7 +350,9 @@ function renderHero() {
   const count = P.PRAYERS.filter(([k]) => isPrayed(k)).length;
   $("#heroFoot").innerHTML = `<button class="chip-btn" data-act="settings" title="${esc(T("change_location"))}">📍 ${esc(S().city || T("set_location"))}</button>
     <span class="mono-label">${esc(T("prayed_count", { n: count }))}</span>
-    <span class="mono-label">${esc(T("sunrise", { time: `${fmt(t.sunrise)} ${ampm(t.sunrise)}` }))}</span>`;
+    <span class="mono-label">${esc(T("sunrise", { time: `${fmt(t.sunrise)} ${ampm(t.sunrise)}` }))}</span>
+    <span class="hero-links" id="heroLinks"></span>`;
+  heroLinks();
 }
 async function togglePrayed(key) {
   const day = mzDayKey(); prayed[day] ||= {};
@@ -432,8 +437,10 @@ function renderPlayer() { // the verse as a mushaf page: surah band, details, wh
       <select class="mini-select reciter-pick" data-set="reciter" aria-label="${esc(T("reciter"))}" title="${esc(T("reciter"))}">${RECITERS.map(([id, n]) => opt(id, S().reciter, reciterName(id, n))).join("")}</select>
       <button class="icon-btn nav fwd" data-act="ayah-next" aria-label="${esc(T("next_ayah"))}" title="${esc(T("next_ayah"))}">${ICON.chev}</button>
       <label class="keep" title="${esc(T("keep_playing"))}"><input type="checkbox" data-act="ayah-loop" ${player.loop ? "checked" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>${esc(T("keep_playing"))}</span></label>
-    </footer>`;
+    </footer>
+    <div class="wird-row" id="wirdRow"></div>`;
   updateProgress();
+  renderWird();
   if (verseFs) renderVerseFs();
   requestAnimationFrame(fitVerse);
 }
@@ -661,7 +668,9 @@ function renderReminder() {
   el.className = "card verse reminder-card";
   el.innerHTML = `<span class="sticker s-yellow tilt">${esc(T("reminder_day"))}</span>
     <p class="reminder"><span class="qmark" aria-hidden="true">“</span>${esc(list[i])}</p>
-    <div class="row" style="justify-content:space-between"><span class="mono-label">${esc(T("mizan_reminders"))} · ${pad(i + 1)}</span><button class="btn small" data-act="reminder-next">${esc(T("another"))}</button></div>`;
+    <div class="row" style="justify-content:space-between"><span class="mono-label">${esc(T("mizan_reminders"))} · ${pad(i + 1)}</span><button class="btn small" data-act="reminder-next">${esc(T("another"))}</button></div>
+    <div class="wird-row" id="wirdRow"></div>`;
+  renderWird();
 }
 
 // ---------- wird ----------
@@ -679,48 +688,44 @@ function streak() {
   while (wirdDay(d).met && n < 3650) { n++; d = addDays(d, -1); }
   return n;
 }
+let wirdOpen = false;
 function renderWird() {
-  if (!W().wird) return;
+  const el = $("#wirdRow"); if (!el) return;
+  if (!W().wird) { el.hidden = true; return; }
+  el.hidden = false;
   const w = S().wird, goal = Number(w.goal) || 10, today = mzDayKey();
   if (!wird.start) { wird.start = today; saveWird(); }
-  const t = wirdDay(today), days = Number(w.days) || 40;
+  const t = wirdDay(today), days = Number(w.days) || 40, pct = Math.min(1, t.read / goal);
   let dayIdx = 0, good = 0, cells = "";
   for (let i = 0; i < days; i++) {
     const k = addDays(wird.start, i), future = k > today, isToday = k === today;
     if (isToday) dayIdx = i + 1;
     const q = dayParts(k);
     if (!future && q.full) good++;
+    if (!wirdOpen) continue;
     const cls = future ? "future" : q.full ? "full" : q.score || q.w + q.p + q.a + q.d > 0 ? "some" : isToday ? "" : "miss";
     const tip = future ? k : `${k} · 📖 ${q.read} · 🕌 ${q.pr}/5 · ☀️🌙 ${q.ath}/2 · 📿 ${q.dh}`;
     cells += `<i class="${cls} ${isToday ? "today" : ""}" style="--s:${future ? 0 : ((q.w + q.p + q.a + q.d) / 4).toFixed(2)}" title="${esc(tip)}"></i>`;
   }
   if (!dayIdx) dayIdx = days;
-  const pct = Math.min(1, t.read / goal);
-  $("#wird").innerHTML = `
-    <div class="wird-top">
-      <div><span class="sticker s-yellow">${esc(T("wird"))}</span><h3>${esc(T("wird_goal", { n: goal }))}</h3></div>
-      <span class="streak" title="${esc(T("streak_days", { n: streak() }))}">🔥 ${streak()}</span>
-    </div>
-    <div class="wird-main">
-      <div class="wring ${t.met ? "met" : ""}" style="--p:${pct.toFixed(3)}" role="img" aria-label="${esc(T("pages_today"))}: ${t.read}/${goal}">
-        <div class="wring-in"><b><bdi>${digits(t.read)}</bdi></b><small><bdi>/ ${digits(goal)}</bdi></small></div>
-      </div>
-      <div class="wird-side">
-        <span class="wird-lbl">${esc(T("pages_today"))}${t.met ? " ✓" : ""}</span>
-        <div class="wird-actions">
-          <button class="btn small" data-act="wird-log" data-n="1" dir="ltr">+1</button>
-          <button class="btn small" data-act="wird-log" data-n="5" dir="ltr">+5</button>
-          <button class="btn small" data-act="wird-log" data-n="-1" aria-label="-1">−</button>
-        </div>
-        <a class="btn small primary wird-open" href="https://quran.com/page/${wird.page}" target="_blank" rel="noopener">${esc(T("open_page", { n: wird.page }))}</a>
+  el.innerHTML = `
+    <div class="wr-main">
+      <button type="button" class="wring sm ${t.met ? "met" : ""}" style="--p:${pct.toFixed(3)}" data-act="wird-path" aria-expanded="${wirdOpen}" title="${esc(T("path", { n: digits(days), d: digits(dayIdx) }))}">
+        <span class="wring-in"><b><bdi>${digits(t.read)}</bdi></b><small><bdi>/${digits(goal)}</bdi></small></span>
+      </button>
+      <div class="wr-text"><b>${esc(T("wird"))}${t.met ? " ✓" : ""}</b><span>${esc(T("pages_today"))} · 🔥 ${digits(streak())}</span></div>
+      <div class="wr-act">
+        <button class="btn small" data-act="wird-log" data-n="1" dir="ltr">+1</button>
+        <button class="btn small" data-act="wird-log" data-n="5" dir="ltr">+5</button>
+        <button class="btn small" data-act="wird-log" data-n="-1" aria-label="-1">−</button>
+        <a class="btn small primary" href="https://quran.com/page/${wird.page}" target="_blank" rel="noopener">${esc(T("open_page", { n: wird.page }))}</a>
       </div>
     </div>
-    ${(() => { const q = dayParts(today); return `<div class="day-parts">${[["w", "📖", T("dp_wird"), `${digits(q.read)}/${digits(goal)}`], ["p", "🕌", T("dp_prayers"), `${digits(q.pr)}/${digits(5)}`], ["a", "☀️", T("dp_athkar"), `${digits(q.ath)}/${digits(2)}`], ["d", "📿", T("dp_dhikr"), `${digits(Math.min(q.dh, DHIKR_GOAL))}/${digits(DHIKR_GOAL)}`]].map(([k, e, l, v]) => `<span class="dp dp-${k} ${q[k] >= 1 ? "on" : ""}" style="--f:${q[k].toFixed(2)}"><em>${e}</em><span>${esc(l)}</span><b><bdi>${v}</bdi></b></span>`).join("")}</div>`; })()}
-    <div class="wird-path">
+    ${wirdOpen ? `<div class="wird-path">
       <div class="row" style="justify-content:space-between"><span class="mono-label">${esc(T("path", { n: digits(days), d: digits(dayIdx) }))}</span><span class="mono-label">★ ${digits(good)}/${digits(days)} · ${esc(T("good_days"))}</span></div>
       <div class="path-strip" style="--n:${Math.min(20, days)}">${cells}</div>
       <span class="mono-label dim">${esc(T("path_hint4"))}</span>
-    </div>`;
+    </div>` : ""}`;
 }
 function logPages(n) {
   const day = mzDayKey(), goal = Number(S().wird.goal) || 10, before = wird.log[day] || 0;
@@ -1248,6 +1253,11 @@ function localWorker(msg) { // preview outside Chrome only: stands in for backgr
 }
 
 // ---------- tasks + notes (per space) ----------
+function heroLinks() {
+  const el = $("#heroLinks"); if (!el) return;
+  const open = SP().tasks.filter(t => !t.done).length, nt = notes.filter(n => mzDayKey(new Date(n.at)) === mzDayKey()).length;
+  el.innerHTML = `${W().today ? `<button class="chip-btn" data-act="view" data-id="projects" title="${esc(T("view_projects"))}">☑️ ${esc(T("hl_tasks", { n: digits(open) }))}</button>` : ""}<button class="chip-btn" data-act="view" data-id="journal" title="${esc(T("view_journal"))}">📝 ${esc(T("hl_notes", { n: digits(nt) }))}</button>`;
+}
 function renderToday() {
   if (!W().today) return;
   const sp = SP(), open = sp.tasks.filter(t => !t.done).length, done = sp.tasks.length - open;
@@ -1257,6 +1267,7 @@ function renderToday() {
     ${sp.tasks.length ? `<div class="list">${sp.tasks.map(t => `<label class="task ${t.done ? "done" : ""} ${t.id === fresh ? "new" : ""}"><input type="checkbox" data-task="${esc(t.id)}" ${t.done ? "checked" : ""}><span>${esc(t.text)}</span><button class="icon-btn small x" data-act="task-del" data-id="${esc(t.id)}" aria-label="${esc(T("delete"))}">${ICON.x}</button></label>`).join("")}</div>` : `<div class="empty">${esc(T("tasks_empty"))}</div>`}
     ${done ? `<button class="btn small ghost" data-act="tasks-clear" style="align-self:flex-start">${esc(T("clear_done", { n: done }))}</button>` : ""}`
     : `<textarea id="notesArea" placeholder="${esc(T("notes_ph"))}" aria-label="${esc(T("notes"))}">${esc(sp.notes)}</textarea>`;
+  heroLinks();
   $("#today").innerHTML = `<div class="seg tabs" role="tablist">${tab("tasks", `${esc(T("tasks"))}${open ? ` <b>${open}</b>` : ""}`)}${tab("notes", esc(T("notes")))}</div>${body}`;
 }
 
@@ -1390,8 +1401,10 @@ function renderProjects() {
   const sp = SP(), sp0 = SPACE();
   const statusOrder = { active: 0, paused: 1, done: 2 };
   const list = [...sp.projects].sort((a, b) => (b.pinned - a.pinned) || (statusOrder[a.status] - statusOrder[b.status]) || (b.lastOpen || 0) - (a.lastOpen || 0));
+  const keep = $("#today"); if (keep && $("#v-projects").contains(keep)) document.body.append(keep); // keep the tasks card alive across re-renders
   $("#v-projects").innerHTML = `
     <div class="view-head"><h2>${esc(sp0.emoji)} ${esc(sp0.name)} <span class="muted">· ${esc(T("projects_title"))}</span></h2><button class="btn primary" data-act="proj-new">${esc(T("new_project"))}</button></div>
+    <div class="proj-layout"><aside class="proj-aside" id="todaySlot"></aside><div class="proj-mainc">
     ${list.length ? `<div class="proj-grid">${list.map(p => `
       <article class="proj card" data-color="${esc(p.color)}">
         ${p.status === "active" && p.lastOpen && Date.now() - p.lastOpen < 864e5 ? `<span class="sticker s-yellow tilt corner">HOT</span>` : ""}
@@ -1404,7 +1417,8 @@ function renderProjects() {
         ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ""}
         ${p.links.length ? `<div class="plinks">${p.links.map(l => `<a class="plink" href="${esc(l.url)}" data-proj="${esc(p.id)}" title="${esc(l.url)}">${iconFor(l.url, l.label)}<span>${esc(l.label)}</span></a>`).join("")}</div>` : `<div class="empty">${esc(T("no_links"))}</div>`}
         ${p.links.length > 1 ? `<button class="btn small" data-act="proj-open-all" data-id="${esc(p.id)}" style="align-self:flex-start">${ICON.open} ${esc(T("open_all"))} (${p.links.length})</button>` : ""}
-      </article>`).join("")}</div>` : `<div class="card empty-big"><p>${esc(T("projects_empty"))}</p><button class="btn primary" data-act="proj-new">${esc(T("new_project"))}</button></div>`}`;
+      </article>`).join("")}</div>` : `<div class="card empty-big"><p>${esc(T("projects_empty"))}</p><button class="btn primary" data-act="proj-new">${esc(T("new_project"))}</button></div>`}</div></div>`;
+  const tc = $("#today"); if (tc && $("#todaySlot")) { $("#todaySlot").append(tc); tc.hidden = !W().today; renderToday(); }
 }
 function touchProject(id) { const p = SP().projects.find(x => x.id === id); if (p) { p.lastOpen = Date.now(); save(); } }
 function linkRow(l = {}) {
@@ -2020,6 +2034,7 @@ const A = {
   "j-ekind": el => { el.parentElement.querySelectorAll(".jk").forEach(b => b.setAttribute("aria-checked", String(b === el))); },
   "j-filter": el => { jFilter = el.dataset.k; renderJournal(); },
   "j-tag": el => { noteQ = "#" + el.dataset.t; jFilter = "all"; renderJournal(); },
+  "wird-path": () => { wirdOpen = !wirdOpen; renderWird(); requestAnimationFrame(fitVerse); },
   "j-clear": () => { noteQ = ""; renderJournal(); },
   "note-edit": el => { noteEdit = el.dataset.id; renderJournal(); },
   "note-cancel": () => { noteEdit = null; renderJournal(); },

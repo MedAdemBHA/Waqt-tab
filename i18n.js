@@ -446,3 +446,7 @@ Object.assign(MZ_I18N.ar, { path_hint4: "كل يوم: الورد · الصلوا
 Object.assign(MZ_I18N.en, { zen_short: "Focus", zen_exit: "Exit focus" });
 Object.assign(MZ_I18N.fr, { zen_short: "Focus", zen_exit: "Quitter le focus" });
 Object.assign(MZ_I18N.ar, { zen_short: "تركيز", zen_exit: "إنهاء التركيز" });
+
+Object.assign(MZ_I18N.en, { hl_tasks: "{n} tasks", hl_notes: "{n} notes today" });
+Object.assign(MZ_I18N.fr, { hl_tasks: "{n} tâches", hl_notes: "{n} notes aujourd'hui" });
+Object.assign(MZ_I18N.ar, { hl_tasks: "{n} مهام", hl_notes: "{n} ملاحظات اليوم" });

@@ -1997,3 +1997,25 @@ body.enter .path-strip i { animation: pop-in .4s var(--spring) backwards; }
 #zenBtn:hover { background: color-mix(in srgb, var(--yellow) 45%, var(--surface)); }
 #zenBtn[aria-pressed="true"] { background: var(--yellow); color: #17171c; }
 @media (max-width: 760px) { #zenBtn { padding-inline: 0; width: 42px; justify-content: center; } #zenBtn .zen-lbl { display: none; } }
+
+/* one place for each thing: the daily wird as a row inside the Quran card */
+.wird-row { --qw: #ffc94d; --qp: #2fbf71; --qa: #8b7cf6; --qd: #ff6fa5; display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1.5px dashed color-mix(in srgb, var(--ink) 22%, transparent); }
+.wird-row[hidden] { display: none; }
+.wr-main { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.wring.sm { width: 54px; height: 54px; padding: 0; cursor: pointer; }
+.wring.sm .wring-in { width: 42px; height: 42px; flex-direction: row; align-items: baseline; justify-content: center; gap: 1px; }
+.wring.sm .wring-in b { font-size: 16px; }
+.wring.sm .wring-in small { font-size: 9px; margin: 0; }
+.wring.sm:hover { transform: scale(1.04); }
+.wr-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wr-text b { font: 800 15px var(--f-display); text-transform: uppercase; }
+.wr-text span { font-size: 12.5px; color: var(--muted); }
+.wr-act { display: flex; gap: 6px; flex-wrap: wrap; margin-inline-start: auto; align-items: center; }
+/* tasks and scratchpad beside the projects */
+.proj-layout { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.proj-aside > .card { position: sticky; top: 12px; }
+.proj-aside:empty { display: none; }
+@media (max-width: 900px) { .proj-layout { grid-template-columns: 1fr; } }
+.hero-links { display: flex; gap: 6px; margin-inline-start: auto; flex-wrap: wrap; }
+button.wring.sm { display: grid; place-items: center; padding: 0; color: var(--fg); font: inherit; }
+button.wring.sm .wring-in { display: flex; flex-direction: row; align-items: center; justify-content: center; margin: 0; }
