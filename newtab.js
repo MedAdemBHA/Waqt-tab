@@ -193,6 +193,7 @@ function applyLayout() {
   document.body.classList.toggle("zen", !!S().zen);
   requestAnimationFrame(() => zenFit());
   $("#zenBtn").setAttribute("aria-pressed", String(!!S().zen));
+  if ($("#zenLbl")) $("#zenLbl").textContent = T(S().zen ? "zen_exit" : "zen_short");
   $("#v-today").hidden = !today; $("#v-projects").hidden = today || S().view !== "projects"; $("#v-ideas").hidden = today || S().view !== "ideas"; $("#v-journal").hidden = today || S().view !== "journal";
   $("#links").hidden = !w.links;
   const ZEN_CARDS = ["hero", "verse", "athkar", "pomo"];
@@ -286,7 +287,8 @@ function renderTop() {
   { const el = $("#date"), txt = el.textContent, b = document.createElement("bdi"); b.lang = dateLang(); b.dir = dateLang() === "ar" ? "rtl" : "ltr"; b.textContent = txt; el.replaceChildren(b); }
   $("#greet").textContent = `${g}${name ? (S().lang === "ar" ? " يا " : ", ") + name : ""}`;
   $("#q").placeholder = T("search_ph"); $("#q").setAttribute("aria-label", T("search_ph"));
-  for (const [id, k] of [["timerBtn", "card_pomo"], ["zenBtn", "focus_mode"], ["themeBtn", "theme"], ["settingsBtn", "settings"]]) { $("#" + id).setAttribute("aria-label", T(k)); $("#" + id).title = T(k); }
+  for (const [id, k] of [["timerBtn", "card_pomo"], ["themeBtn", "theme"], ["settingsBtn", "settings"]]) { $("#" + id).setAttribute("aria-label", T(k)); $("#" + id).title = T(k); }
+  $("#zenBtn").title = T("focus_mode"); $("#zenBtn").removeAttribute("aria-label"); if ($("#zenLbl")) $("#zenLbl").textContent = T(S().zen ? "zen_exit" : "zen_short");
 }
 function renderSubbar() {
   $("#spaces").innerHTML = mz.spaces.map((s, i) => `<button role="tab" class="space-pill" data-color="${esc(s.color)}" data-act="space" data-id="${esc(s.id)}" aria-selected="${s.id === SPACE().id}" title="Alt+${i + 1}"><span aria-hidden="true">${esc(s.emoji)}</span>${esc(s.name)}</button>`).join("")

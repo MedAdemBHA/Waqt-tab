@@ -1991,3 +1991,9 @@ html:not(.photo-bg):not(.scene-bg) .hero { background: var(--blue); }
 body.enter .path-strip i { animation: pop-in .4s var(--spring) backwards; }
 .card.wird { gap: 12px; }
 @container (max-width: 360px) { .wring { width: 76px; height: 76px; } .wring-in { width: 58px; height: 58px; } .wring-in b { font-size: 21px; } }
+/* focus mode button: a labelled pill, so it reads as a mode you can switch on */
+#zenBtn { width: auto; padding-inline: 12px 16px; gap: 8px; display: inline-flex; align-items: center; border-radius: 999px; font: 700 14px var(--f-body); white-space: nowrap; background: var(--surface); }
+#zenBtn .zen-lbl { line-height: 1; }
+#zenBtn:hover { background: color-mix(in srgb, var(--yellow) 45%, var(--surface)); }
+#zenBtn[aria-pressed="true"] { background: var(--yellow); color: #17171c; }
+@media (max-width: 760px) { #zenBtn { padding-inline: 0; width: 42px; justify-content: center; } #zenBtn .zen-lbl { display: none; } }

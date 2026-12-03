@@ -443,3 +443,6 @@ Object.assign(MZ_I18N.ar, {
 Object.assign(MZ_I18N.en, { path_hint4: "Each day: wird · prayers · morning & evening athkar · 100 dhikr. Green fills as you go; gold when all four are done." });
 Object.assign(MZ_I18N.fr, { path_hint4: "Chaque jour : wird · prières · adhkar matin et soir · 100 dhikr. Le vert monte au fil du jour ; doré quand les quatre sont faits." });
 Object.assign(MZ_I18N.ar, { path_hint4: "كل يوم: الورد · الصلوات · أذكار الصباح والمساء · ١٠٠ ذكر. يمتلئ بالأخضر كلما أنجزت، وذهبي عند إتمام الأربعة." });
+Object.assign(MZ_I18N.en, { zen_short: "Focus", zen_exit: "Exit focus" });
+Object.assign(MZ_I18N.fr, { zen_short: "Focus", zen_exit: "Quitter le focus" });
+Object.assign(MZ_I18N.ar, { zen_short: "تركيز", zen_exit: "إنهاء التركيز" });
