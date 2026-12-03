@@ -1422,3 +1422,19 @@ body.zen #pomo .bigplay { width: 46px; height: 46px; }
 .fs-timer[data-face="sand"] .fs-stage .fs-cycles, .fs-timer[data-face="flip"] .fs-stage .fs-cycles { justify-content: center; }
 @media (max-width: 760px) { .fs-sandwrap { flex-direction: column; text-align: center; } .fs-sandinfo { align-items: center; } }
 @media (prefers-reduced-motion: reduce) { .fl .flap, .fl .flap2 { animation-duration: 1ms; animation-delay: 0s; } .fs-sand .stream.on { animation: none; } }
+
+/* full screen: the painted scene fills the whole screen, bars float on top */
+.fs-timer.riso { background: #141634 !important; }
+.fs-timer.riso .fs-bg { inset: 0; border-radius: 0; }
+.fs-timer.riso .fs-bg::after { border-radius: 0; box-shadow: none; background: linear-gradient(rgba(12,14,44,.5), transparent 15%, transparent 78%, rgba(12,14,44,.55)); }
+.fs-timer.riso .fs-top, .fs-timer.riso .fs-bottom { --fg: #FBF3E6; --mut: rgba(251,243,230,.78); --chip: rgba(14,17,52,.42); color: var(--fg); text-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.fs-timer.riso .fs-top button, .fs-timer.riso .fs-bottom .fs-lvl, .fs-timer.riso .fs-bottom .fs-sound > *, .fs-timer.riso .fs-modes { backdrop-filter: blur(6px); }
+.fs-timer .jr-glass { display: none; }
+.fs-meta { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 999px; background: var(--chip); backdrop-filter: blur(6px); color: var(--fg); font-size: 13px; }
+.fs-meta .fs-cycles { margin: 0; }
+.fs-meta .fs-det { color: var(--fg); opacity: .9; font-size: 13px; }
+.fs-flipwrap, .fs-sandwrap { gap: 18px; padding: 30px 40px; }
+.fs-sandinfo { gap: 14px; }
+.fs-timer .fs-center .fs-task, .fs-flipwrap .fs-task, .fs-sandinfo .fs-task { font-size: 15px; opacity: .9; max-width: 30ch; }
+.fs-timer.riso .fs-modes button[aria-pressed="true"] { background: var(--fg); color: #1C1F4A; text-shadow: none; }
+.fs-timer.riso .fs-modes { background: var(--chip); }
