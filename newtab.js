@@ -1144,7 +1144,8 @@ const A = {
   "ath-prev": () => { if (athView.i > 0) { athView.i--; renderAthModal(); } },
   "ath-next": () => { if (athView.i < athList(athView.kind).length - 1) { athView.i++; renderAthModal(); const y = athList(athView.kind)[athView.i]; if (y.q && !athQ[y.q]) athLoadQ(y.q).then(renderAthModal); } },
   "ath-tap": () => athTap(),
-  "tb-tap": el => { athFresh(); const id = el.dataset.id, x = tbList().find(y => y.id === id); ath.t[id] = (ath.t[id] || 0) + 1; athSave(); navigator.vibrate?.(8); renderAthkar(); flash(`.tb-chip .tb-tap[data-id="${id}"]`, "tick"); if (x && ath.t[id] === x.n) toast(T("ath_all_done")); },
+  "tb-tap": el => { athFresh(); const id = el.dataset.id, x = tbList().find(y => y.id === id); ath.t[id] = (ath.t[id] || 0) + 1; athSave(); navigator.vibrate?.(8); renderAthkar(); flash(".tb-big", "tick"); if (x && ath.t[id] === x.n) toast(T("ath_all_done")); },
+  "tb-pick": el => { tbSel = el.dataset.id; athAdding = false; renderAthkar(); },
   "tb-undo": el => { const id = el.dataset.id; ath.t[id] = Math.max(0, (ath.t[id] || 0) - 1); athSave(); renderAthkar(); },
   "tb-add": () => { athAdding = !athAdding; renderAthkar(); $("#tbText")?.focus(); },
   "tb-del": el => { S().tasbih = tbList().filter(x => x.id !== el.dataset.id); save(); renderAthkar(); },
@@ -1245,7 +1246,7 @@ document.addEventListener("submit", e => {
   }
   if (k === "tasbih") {
     const ar = $("#tbText").value.trim().slice(0, 120), n = Math.max(1, Math.min(10000, Number($("#tbN").value) || 33));
-    if (ar) { S().tasbih = [...tbList(), { id: "own" + Date.now().toString(36), ar, n, own: true }]; save(); athAdding = false; renderAthkar(); }
+    if (ar) { const id = "own" + Date.now().toString(36); tbSel = id; S().tasbih = [...tbList(), { id, ar, n, own: true }]; save(); athAdding = false; renderAthkar(); }
     return;
   }
   if (k === "onboard") {
@@ -1377,15 +1378,32 @@ const TB_DEFAULT = [
   { id: "hawqala", ar: "لا حول ولا قوة إلا بالله", n: 33 },
 ];
 const tbList = () => (Array.isArray(S().tasbih) ? S().tasbih : TB_DEFAULT);
+let tbSel = "";
+// A sebha: pick a dhikr from the chips, tap the big circle to count.
 function renderTasbih() {
   const list = tbList(), total = list.reduce((a, x) => a + (ath.t[x.id] || 0), 0);
-  return `<div class="tb-grid">${list.map(x => { const c = ath.t[x.id] || 0, pct = Math.min(100, c / x.n * 100);
-    return `<div class="tb-chip ${c >= x.n ? "full" : ""}" style="--p:${pct}%"><button class="tb-tap" data-act="tb-tap" data-id="${esc(x.id)}" lang="ar" dir="rtl"><span>${esc(x.ar)}</span><b><bdi>${esc(digits(c))}</bdi><small>/${esc(digits(x.n))}</small></b></button>${c ? `<button class="tb-undo" data-act="tb-undo" data-id="${esc(x.id)}" aria-label="−1" title="−1">−</button>` : ""}${x.own ? `<button class="tb-del" data-act="tb-del" data-id="${esc(x.id)}" aria-label="${esc(T("delete"))}" title="${esc(T("delete"))}">✕</button>` : ""}</div>`; }).join("")}</div>
-    ${athAdding ? `<form class="tb-form" data-form="tasbih"><input id="tbText" lang="ar" dir="auto" maxlength="120" required placeholder="${esc(T("tb_ph"))}"><input id="tbN" type="number" min="1" max="10000" value="33" aria-label="${esc(T("tb_goal"))}"><button class="btn small primary">${esc(T("add"))}</button><button type="button" class="btn small ghost" data-act="tb-add">✕</button></form>`
-      : `<div class="tb-foot"><span class="muted">${esc(T("tb_today", { n: digits(total) }))}</span><button class="btn small ghost" data-act="tb-add">${esc(T("tb_add"))}</button></div>`}`;
+  const cur = list.find(x => x.id === tbSel) || list.find(x => (ath.t[x.id] || 0) < x.n) || list[0];
+  if (!cur) return "";
+  tbSel = cur.id;
+  const c = ath.t[cur.id] || 0, C = 2 * Math.PI * 46, frac = Math.min(1, c / cur.n);
+  return `<div class="tb-chips" role="tablist">${list.map(x => { const n = ath.t[x.id] || 0; return `<button role="tab" class="tb-pick ${n >= x.n ? "full" : ""}" data-act="tb-pick" data-id="${esc(x.id)}" aria-selected="${x.id === cur.id}" lang="ar" dir="rtl" title="${esc(x.ar)}"><span>${esc(x.ar)}</span>${n ? `<i>${n >= x.n ? "✓" : esc(digits(n))}</i>` : ""}</button>`; }).join("")}<button class="tb-pick add" data-act="tb-add" aria-label="${esc(T("tb_add"))}" title="${esc(T("tb_add"))}">+</button></div>
+    ${athAdding ? `<form class="tb-form" data-form="tasbih"><input id="tbText" lang="ar" dir="auto" maxlength="120" required placeholder="${esc(T("tb_ph"))}"><input id="tbN" type="number" min="1" max="10000" value="33" aria-label="${esc(T("tb_goal"))}"><button class="btn small primary">${esc(T("add"))}</button><button type="button" class="btn small ghost" data-act="tb-add">✕</button></form>` : `
+    <div class="tb-main ${c >= cur.n ? "full" : ""}">
+      <p class="tb-text" lang="ar" dir="rtl">${esc(cur.ar)}</p>
+      <button class="tb-big" data-act="tb-tap" data-id="${esc(cur.id)}" aria-label="${esc(cur.ar)} ${c}/${cur.n}">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="t" cx="50" cy="50" r="46"/><circle class="b" cx="50" cy="50" r="46" style="stroke-dasharray:${C};stroke-dashoffset:${C * (1 - frac)}"/></svg>
+        <b><bdi>${esc(digits(c))}</bdi></b><small><bdi>/ ${esc(digits(cur.n))}</bdi></small>
+      </button>
+      <div class="tb-side">
+        <button class="icon-btn small" data-act="tb-undo" data-id="${esc(cur.id)}" title="−1" aria-label="−1" ${c ? "" : "disabled"}>−</button>
+        ${cur.own ? `<button class="icon-btn small" data-act="tb-del" data-id="${esc(cur.id)}" title="${esc(T("delete"))}" aria-label="${esc(T("delete"))}">✕</button>` : ""}
+      </div>
+    </div>
+    <p class="tb-foot muted">${esc(T("tb_today", { n: digits(total) }))}</p>`}`;
 }
 function renderAthkar() {
   if (!W().athkar) return; athFresh();
+  $("#athkar").classList.toggle("is-tb", athCardKind === "tasbih");
   if (athCardKind === "tasbih") {
     const list = tbList(), full = list.filter(x => (ath.t[x.id] || 0) >= x.n).length;
     $("#athkar").innerHTML = `
