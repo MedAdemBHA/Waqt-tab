@@ -7,10 +7,10 @@
   const ONE_GOD_FR = "Nulle divinité sauf Allah, seul, sans associé. À Lui la royauté et la louange, et Il est capable de toute chose.";
   root.MZ_ATHKAR = {
     morning: [
-      { q: "2:255", n: 1, en: "Ayat al-Kursi (Al-Baqarah 2:255)", fr: "Ayat al-Kursi (Al-Baqara 2:255)" },
-      { q: "112", n: 3, en: "Surah Al-Ikhlas", fr: "Sourate Al-Ikhlas" },
-      { q: "113", n: 3, en: "Surah Al-Falaq", fr: "Sourate Al-Falaq" },
-      { q: "114", n: 3, en: "Surah An-Nas", fr: "Sourate An-Nas" },
+      { q: "2:255", name: "آية الكرسي (البقرة ٢٥٥)", n: 1, en: "Ayat al-Kursi (Al-Baqarah 2:255)", fr: "Ayat al-Kursi (Al-Baqara 2:255)" },
+      { q: "112", name: "سورة الإخلاص", n: 3, en: "Surah Al-Ikhlas", fr: "Sourate Al-Ikhlas" },
+      { q: "113", name: "سورة الفلق", n: 3, en: "Surah Al-Falaq", fr: "Sourate Al-Falaq" },
+      { q: "114", name: "سورة الناس", n: 3, en: "Surah An-Nas", fr: "Sourate An-Nas" },
       { n: 1, ar: "أصبحنا وأصبح الملك لله، والحمد لله، " + ONE_GOD_AR,
         en: "We have entered the morning and the dominion belongs to Allah, and praise is for Allah. " + ONE_GOD_EN,
         fr: "Nous voici au matin et la royauté appartient à Allah, et louange à Allah. " + ONE_GOD_FR },
@@ -41,10 +41,10 @@
       { id: "salawat", n: 10, ar: "اللهم صل وسلم على نبينا محمد", en: "O Allah, send prayers and peace upon our Prophet Muhammad.", fr: "Ô Allah, prie sur notre Prophète Muhammad et accorde-lui la paix." },
     ],
     evening: [
-      { q: "2:255", n: 1, en: "Ayat al-Kursi (Al-Baqarah 2:255)", fr: "Ayat al-Kursi (Al-Baqara 2:255)" },
-      { q: "112", n: 3, en: "Surah Al-Ikhlas", fr: "Sourate Al-Ikhlas" },
-      { q: "113", n: 3, en: "Surah Al-Falaq", fr: "Sourate Al-Falaq" },
-      { q: "114", n: 3, en: "Surah An-Nas", fr: "Sourate An-Nas" },
+      { q: "2:255", name: "آية الكرسي (البقرة ٢٥٥)", n: 1, en: "Ayat al-Kursi (Al-Baqarah 2:255)", fr: "Ayat al-Kursi (Al-Baqara 2:255)" },
+      { q: "112", name: "سورة الإخلاص", n: 3, en: "Surah Al-Ikhlas", fr: "Sourate Al-Ikhlas" },
+      { q: "113", name: "سورة الفلق", n: 3, en: "Surah Al-Falaq", fr: "Sourate Al-Falaq" },
+      { q: "114", name: "سورة الناس", n: 3, en: "Surah An-Nas", fr: "Sourate An-Nas" },
       { n: 1, ar: "أمسينا وأمسى الملك لله، والحمد لله، " + ONE_GOD_AR,
         en: "We have entered the evening and the dominion belongs to Allah, and praise is for Allah. " + ONE_GOD_EN,
         fr: "Nous voici au soir et la royauté appartient à Allah, et louange à Allah. " + ONE_GOD_FR },
@@ -66,7 +66,7 @@
       { n: 33, ar: "الحمد لله", en: "Praise be to Allah.", fr: "Louange à Allah." },
       { n: 33, ar: "الله أكبر", en: "Allah is the Greatest.", fr: "Allah est le plus grand." },
       { n: 1, ar: ONE_GOD_AR, en: ONE_GOD_EN, fr: ONE_GOD_FR },
-      { q: "2:255", n: 1, en: "Ayat al-Kursi (Al-Baqarah 2:255)", fr: "Ayat al-Kursi (Al-Baqara 2:255)" },
+      { q: "2:255", name: "آية الكرسي (البقرة ٢٥٥)", n: 1, en: "Ayat al-Kursi (Al-Baqarah 2:255)", fr: "Ayat al-Kursi (Al-Baqara 2:255)" },
     ],
   };
   // Resolve { ref } entries to the morning item with that id.

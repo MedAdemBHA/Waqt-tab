@@ -1318,6 +1318,8 @@ let ath = { day: "", c: {}, done: {}, hist: {}, t: {} }, athQ = {}, athView = nu
 const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const ATH_KINDS = [["morning", "☀️"], ["evening", "🌙"], ["prayer", "🕌"], ["tasbih", "📿"]];
 const athList = k => MZ_ATHKAR[k] || [];
+// The name of a Quran passage in the page language.
+const athName = x => (S().lang === "ar" ? x.name : x[S().lang === "fr" ? "fr" : "en"]) || x.en || "";
 // The prayer whose time we are in (before Fajr: still Isha). After-prayer athkar count once per prayer.
 function athPrayer(now = new Date()) { const t = prayerDay(now); let cur = "isha"; for (const [k] of P.PRAYERS) if (t[k] <= now) cur = k; return cur; }
 const athKey = k => (k === "prayer" ? `prayer@${athPrayer()}` : k);
@@ -1427,7 +1429,7 @@ function renderAthkar() {
       <div class="ath-ring" style="--p:${pct}"><b><bdi>${digits(done)}/${digits(total)}</bdi></b></div>
     </div>
     <div class="ath-tabs seg" role="tablist">${ATH_KINDS.map(([v, e]) => `<button role="tab" data-act="ath-card" data-kind="${v}" aria-selected="${v === k}"><span aria-hidden="true">${e}</span><span class="t-l">${esc(T("ath_short_" + v))}</span>${v !== "tasbih" && athDoneN(v) === athList(v).length ? " ✓" : ""}${v === sug && v !== k ? ` <i class="ath-now" title="${esc(T("ath_now"))}"></i>` : ""}</button>`).join("")}</div>
-    ${nx ? `<button class="ath-peek" data-act="ath-open" data-kind="${k}" data-i="${next}" lang="ar" dir="rtl"><span>${nx.q ? esc(nx[S().lang === "fr" ? "fr" : "en"]) : esc(nx.ar)}</span><em>${athCount(k, next) ? `${digits(athCount(k, next))}/` : "×"}${digits(nx.n)}</em></button>`
+    ${nx ? `<button class="ath-peek" data-act="ath-open" data-kind="${k}" data-i="${next}" lang="ar" dir="rtl"><span>${nx.q ? esc(athName(nx)) : esc(nx.ar)}</span><em>${athCount(k, next) ? `${digits(athCount(k, next))}/` : "×"}${digits(nx.n)}</em></button>`
          : `<p class="ath-complete">✓ ${esc(T("ath_all_done"))}</p>`}
     <button class="btn primary ath-go" data-act="ath-open" data-kind="${k}" data-i="${Math.max(0, next)}">${esc(done ? (nx ? T("ath_continue") : T("ath_again")) : T("ath_start"))}${k === sug ? "" : ` · ${esc(T("ath_" + k))}`}</button>`;
 }
@@ -1452,7 +1454,7 @@ function renderAthModal() {
     </header>
     <div class="ath-steps" aria-hidden="true">${list.map((y, j) => `<i class="${athCount(kind, j) >= y.n ? "done" : ""} ${j === i ? "cur" : ""}" data-act="ath-go" data-i="${j}"></i>`).join("")}</div>
     <article class="ath-body ${full ? "full" : ""}">
-      <span class="mono-label"><bdi>${i + 1} / ${list.length}</bdi>${x.q ? ` · ${esc(x[S().lang === "fr" ? "fr" : "en"])}` : ""}</span>
+      <span class="mono-label"><bdi>${digits(i + 1)} / ${digits(list.length)}</bdi>${x.q ? ` · ${esc(athName(x))}` : ""}</span>
       <p class="ath-ar" lang="ar" dir="rtl">${athText(x)}</p>
       ${tr && !x.q ? `<p class="ath-tr">${esc(tr)}</p>` : ""}
     </article>
