@@ -1899,7 +1899,7 @@ function openSettings(focus) {
 // Settings is a centred window: a sidebar of tabs, one tab shown at a time. The sections keep their markup;
 // each is tagged with the tab it belongs to (a few rows move to the tab where people look for them).
 let setTab = "general";
-const SET_TABS = [["general", "🌐", "st_general"], ["spaces", "🗂️", "spaces"], ["home", "🏠", "st_home"], ["prayer", "🕌", "st_prayer"], ["quran", "📖", "st_quran"], ["focus", "⏱️", "st_focus"], ["body", "💧", "st_body"], ["athkar", "📿", "athkar"], ["data", "💾", "your_data"]];
+const SET_TABS = [["general", "🌐", "st_general"], ["ai", "✨", "st_ai"], ["spaces", "🗂️", "spaces"], ["home", "🏠", "st_home"], ["prayer", "🕌", "st_prayer"], ["quran", "📖", "st_quran"], ["focus", "⏱️", "st_focus"], ["body", "💧", "st_body"], ["athkar", "📿", "athkar"], ["data", "💾", "your_data"]];
 function settingsNav(focus) {
   const aside = $("#overlay .drawer"), body = $("#overlay .drawer-body"); if (!body) return;
   aside.classList.add("settings");
@@ -1911,6 +1911,20 @@ function settingsNav(focus) {
   if (vrow && secs[6]) { const ns = mk("quran", T("st_verse")); ns.append(vrow); secs[6].before(ns); look.querySelector("h3").textContent = T("st_look"); }
   const brow = $('[data-set="waterGoal"]', body)?.closest(".form-row");
   if (brow) { const ns = mk("body", T("st_body")), tg = $('[data-widget="body"]', body)?.closest("label"); if (tg) ns.append(tg); ns.append(brow); const p = document.createElement("p"); p.className = "muted set-note"; p.textContent = T("st_body_note"); ns.append(p); secs[9].before(ns); }
+  { const ns = mk("ai", T("st_ai")); ns.classList.add("ai-setup");
+    ns.insertAdjacentHTML("beforeend", `<p class="muted ai-intro">${esc(T("ai_intro"))}</p>
+      <ol class="ai-steps">
+        <li><b>${esc(T("ai_s1"))}</b><p class="muted">${esc(T("ai_s1_p"))}</p>
+          <div class="row"><button type="button" class="btn small primary" data-act="ai-copy">${esc(T("ai_copy"))}</button>
+            <a class="btn small" href="https://claude.ai/new" target="_blank" rel="noopener">Claude ↗</a><a class="btn small" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a><a class="btn small" href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini ↗</a></div></li>
+        <li><b>${esc(T("ai_s2"))}</b><p class="muted">${esc(T("ai_s2_p"))}</p></li>
+        <li><b>${esc(T("ai_s3"))}</b>
+          <textarea id="aiReply" rows="6" dir="ltr" spellcheck="false" placeholder="${esc(T("ai_paste_ph"))}"></textarea>
+          <div id="aiPrev" class="ai-prev" aria-live="polite"></div>
+          <div class="row"><button type="button" class="btn small primary" id="aiApply" data-act="ai-apply" disabled>${esc(T("ai_apply"))}</button></div></li>
+      </ol>
+      <p class="muted set-note">🔒 ${esc(T("ai_note"))}</p>`);
+    secs[1].before(ns); ns.querySelector("#aiReply").addEventListener("input", aiPreview); }
   const nav = document.createElement("nav"); nav.className = "set-side"; nav.setAttribute("role", "tablist"); nav.setAttribute("aria-label", T("settings"));
   nav.innerHTML = SET_TABS.map(([k, ic, key]) => `<button type="button" role="tab" data-act="set-tab" data-tab="${k}"><span aria-hidden="true">${ic}</span><b>${esc(T(key))}</b></button>`).join("");
   body.before(nav);
@@ -1975,30 +1989,136 @@ function locate(onDone) {
 
 // ---------- import / export ----------
 const cleanColor = c => (COLORS.includes(c) ? c : "coral");
-function mergeSetup(d) {
-  let p = 0, i = 0, l = 0;
-  for (const raw of d.spaces || []) {
-    const id = String(raw.id || "").replace(/[^\w-]/g, "").slice(0, 24); if (!id) continue;
-    if (!mz.sp[id]) { mz.spaces.push({ id, name: String(raw.name || id).slice(0, 24), emoji: String(raw.emoji || "•").slice(0, 2), color: cleanColor(raw.color) }); mz.sp[id] = MZ_EMPTY_SPACE(); }
-    const src = d.sp?.[id] || {}, dst = mz.sp[id];
-    for (const x of src.links || []) { const url = fixUrl(x.url); if (url && !dst.links.some(y => y.url === url)) { dst.links.push({ id: newId(), title: String(x.title || "").slice(0, 30), url }); l++; } }
-    for (const x of src.projects || []) {
-      const name = String(x.name || "").slice(0, 40); if (!name || dst.projects.some(y => y.name === name)) continue;
-      const links = (x.links || []).map(k => ({ id: newId(), label: String(k.label || "").slice(0, 30), url: fixUrl(k.url) })).filter(k => k.url);
-      dst.projects.push({ id: newId(), name, desc: String(x.desc || "").slice(0, 140), color: cleanColor(x.color), status: ["active", "paused", "done"].includes(x.status) ? x.status : "active", pinned: !!x.pinned, links, notes: String(x.notes || "").slice(0, 5000), lastOpen: 0, created: Date.now() }); p++;
+// Adds a setup (from a file or an AI's reply) into `m`. Only adds: nothing that exists is changed or removed,
+// except the few settings the setup names. Returns what was added, per space.
+function mergeSetupInto(m, d) {
+  const out = { spaces: [], settings: [] };
+  for (const raw of Array.isArray(d.spaces) ? d.spaces : []) {
+    const id = String(raw?.id || "").toLowerCase().replace(/[^\w-]/g, "").slice(0, 24); if (!id) continue;
+    let isNew = false;
+    if (!m.sp[id]) { m.spaces.push({ id, name: String(raw.name || id).slice(0, 24), emoji: String(raw.emoji || "•").slice(0, 2), color: cleanColor(raw.color) }); m.sp[id] = MZ_EMPTY_SPACE(); isNew = true; }
+    const sp = m.spaces.find(s => s.id === id), c = { id, name: sp.name, emoji: sp.emoji, isNew, l: 0, p: 0, m: 0, t: 0, i: 0 };
+    const src = d.sp?.[id] || {}, dst = m.sp[id];
+    for (const k of ["links", "tasks", "projects", "ideas", "mixes"]) if (!Array.isArray(dst[k])) dst[k] = [];
+    const arr = v => (Array.isArray(v) ? v : []);
+    for (const x of arr(src.links)) { const url = fixUrl(x?.url); if (url && !dst.links.some(y => y.url === url)) { dst.links.push({ id: newId(), title: String(x.title || "").slice(0, 30), url }); c.l++; } }
+    for (const x of arr(src.projects)) {
+      const name = String(x?.name || "").slice(0, 40); if (!name || dst.projects.some(y => y.name === name)) continue;
+      const links = arr(x.links).map(k => ({ id: newId(), label: String(k?.label || "").slice(0, 30), url: fixUrl(k?.url) })).filter(k => k.url);
+      dst.projects.push({ id: newId(), name, desc: String(x.desc || "").slice(0, 140), color: cleanColor(x.color), status: ["active", "paused", "done"].includes(x.status) ? x.status : "active", pinned: !!x.pinned, links, notes: String(x.notes || "").slice(0, 5000), lastOpen: 0, created: Date.now() }); c.p++;
     }
-    for (const x of src.mixes || []) {
-      const name = String(x.name || "").slice(0, 32); if (!name || dst.mixes.some(y => y.name === name)) continue;
-      const links = (x.links || []).map(k => ({ id: newId(), label: String(k.label || "").slice(0, 30), url: fixUrl(k.url) })).filter(k => k.url).slice(0, 12);
-      dst.mixes.push({ id: newId(), name, emoji: String(x.emoji || "⚡").slice(0, 2), color: cleanColor(x.color), links, at: /^\d\d:\d\d$/.test(x.at || "") ? x.at : "", days: (x.days || []).filter(n => Number.isInteger(n) && n >= 0 && n < 7), lastPlay: 0 });
+    for (const x of arr(src.mixes)) {
+      const name = String(x?.name || "").slice(0, 32); if (!name || dst.mixes.some(y => y.name === name)) continue;
+      const links = arr(x.links).map(k => ({ id: newId(), label: String(k?.label || "").slice(0, 30), url: fixUrl(k?.url) })).filter(k => k.url).slice(0, 12);
+      if (!links.length) continue;
+      dst.mixes.push({ id: newId(), name, emoji: String(x.emoji || "⚡").slice(0, 2), color: cleanColor(x.color), links, at: /^\d\d:\d\d$/.test(x.at || "") ? x.at : "", days: arr(x.days).filter(n => Number.isInteger(n) && n >= 0 && n < 7), lastPlay: 0 }); c.m++;
     }
-    for (const x of src.ideas || []) {
-      const title = String(x.title || "").slice(0, 140); if (!title || dst.ideas.some(y => y.title === title)) continue;
+    for (const x of arr(src.tasks)) {
+      const text = String(typeof x === "string" ? x : x?.text || "").trim().slice(0, 200); if (!text || dst.tasks.some(y => y.text === text)) continue;
+      dst.tasks.push({ id: newId(), text, done: false, created: Date.now() + c.t }); c.t++;
+    }
+    for (const x of arr(src.ideas)) {
+      const title = String(x?.title || "").slice(0, 140); if (!title || dst.ideas.some(y => y.title === title)) continue;
       const projectId = x.project ? dst.projects.find(y => y.name === x.project)?.id || "" : "";
-      dst.ideas.push({ id: newId(), title, tag: TAGS[x.tag] ? x.tag : "Idea", col: COLS.includes(x.col) ? x.col : "ideas", link: fixUrl(x.link), notes: String(x.notes || "").slice(0, 5000), project: projectId, created: Date.now() + i }); i++;
+      dst.ideas.push({ id: newId(), title, tag: TAGS[x.tag] ? x.tag : "Idea", col: COLS.includes(x.col) ? x.col : "ideas", link: fixUrl(x.link), notes: String(x.notes || "").slice(0, 5000), project: projectId, created: Date.now() + c.i }); c.i++;
+    }
+    if (isNew || c.l + c.p + c.m + c.t + c.i) out.spaces.push(c);
+  }
+  // settings: only these, each checked
+  const ns = d.settings && typeof d.settings === "object" ? d.settings : {}, s = m.settings, set = (k, v) => { if (s[k] !== v) { s[k] = v; out.settings.push(k); } };
+  const num = (v, lo, hi) => { v = Number(v); return Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v) : null; };
+  if (typeof ns.name === "string" && ns.name.trim()) set("name", ns.name.trim().slice(0, 30));
+  if (["en", "fr", "ar"].includes(ns.lang)) set("lang", ns.lang);
+  if (["auto", "light", "dark"].includes(ns.theme)) set("theme", ns.theme);
+  if (typeof ns.city === "string" && ns.city.trim()) {
+    const hit = P.CITIES.find(c => c[0].toLowerCase() === ns.city.trim().toLowerCase());
+    const lat = Number(ns.lat), lng = Number(ns.lng);
+    if (hit) { set("city", hit[0]); set("lat", hit[1]); set("lng", hit[2]); set("method", hit[3]); }
+    else if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) { set("city", ns.city.trim().slice(0, 40)); set("lat", +lat.toFixed(4)); set("lng", +lng.toFixed(4)); }
+  }
+  if (P.METHODS[ns.method]) set("method", ns.method);
+  for (const [k, lo, hi] of [["focus", 5, 120], ["short", 1, 30], ["long", 5, 60], ["waterGoal", 1, 20], ["waterEvery", 15, 240], ["stretchEvery", 15, 240]]) { const v = num(ns[k], lo, hi); if (v != null) set(k, v); }
+  if (typeof ns.clock24 === "boolean") set("clock24", ns.clock24);
+  const wg = num(ns.wirdGoal, 1, 60); if (wg != null && s.wird?.goal !== wg) { s.wird = { ...s.wird, goal: wg }; out.settings.push("wirdGoal"); }
+  return out;
+}
+const setupTotals = r => r.spaces.reduce((a, c) => ({ s: a.s + (c.isNew ? 1 : 0), l: a.l + c.l, p: a.p + c.p, m: a.m + c.m, t: a.t + c.t, i: a.i + c.i }), { s: 0, l: 0, p: 0, m: 0, t: 0, i: 0 });
+function mergeSetup(d) {
+  const langWas = S().lang;
+  if (["en", "fr", "ar"].includes(d.settings?.lang) && d.settings.lang !== langWas) trFollow(d.settings.lang);
+  const r = mergeSetupInto(mz, d), n = setupTotals(r);
+  save(); applyTheme(); applyLang(); renderAll(); if (S().view !== "today") renderView();
+  if (r.settings.length) send({ type: "settings-changed" });
+  if (S().lang !== langWas) loadVerse();
+  toast(T("ai_done", { s: n.s, l: n.l, p: n.p, m: n.m, t: n.t, i: n.i }));
+  return r;
+}
+
+// ---------- set up with AI ----------
+// People copy a prompt into any AI chat (Claude, ChatGPT, Gemini…), answer a few questions,
+// and paste the JSON reply back. Waqt sends nothing anywhere itself.
+function aiPrompt() {
+  const lang = { en: "English", fr: "French", ar: "Arabic" }[S().lang] || "English";
+  const spaces = mz.spaces.map(s => `${s.id} (${s.emoji} ${s.name})`).join(", ");
+  return `You are helping me set up Waqt, a Chrome new-tab page for Muslims who work at a computer: prayer times, Quran, a focus timer, shortcuts, projects, tasks, ideas and "launchers" (one click opens a group of sites).
+
+First interview me with short questions (at most 6 in total, skip what I already told you). Talk to me in ${lang}.
+1. What I do (job or studies) and the websites and tools I use every day.
+2. The projects I'm working on now: name, one line about it, and its important links (repo, docs, design, board…).
+3. My routines (start of workday, deep work, meetings, learning, Quran…): which sites each one should open, and an optional time and days.
+4. A few tasks for today and ideas I keep in mind.
+5. My city (for prayer times) and the language I want the page in: English, French or Arabic.
+
+When you have enough, reply with ONE \`\`\`json code block and nothing after it, in exactly this format:
+\`\`\`json
+{
+  "app": "waqt", "kind": "setup",
+  "settings": { "name": "Sara", "lang": "en", "city": "London", "lat": 51.5074, "lng": -0.1278, "method": "mwl", "focus": 25, "waterGoal": 8 },
+  "spaces": [{ "id": "work", "name": "Work", "emoji": "💼", "color": "blue" }],
+  "sp": {
+    "work": {
+      "links": [{ "title": "Gmail", "url": "https://mail.google.com" }],
+      "projects": [{ "name": "Website redesign", "desc": "New marketing site", "color": "coral", "status": "active", "pinned": true,
+                     "links": [{ "label": "Repo", "url": "https://github.com/acme/site" }] }],
+      "mixes": [{ "name": "Start my workday", "emoji": "☀️", "color": "yellow", "at": "09:00", "days": [1, 2, 3, 4, 5],
+                  "links": [{ "label": "Gmail", "url": "https://mail.google.com" }, { "label": "Calendar", "url": "https://calendar.google.com" }] }],
+      "tasks": [{ "text": "Reply to the client email" }],
+      "ideas": [{ "title": "Dark mode for the app", "tag": "App", "col": "ideas", "project": "Website redesign" }]
     }
   }
-  save(); renderAll(); toast(T("setup_imported", { p, i, l }));
+}
+\`\`\`
+
+Rules:
+- Only real https:// URLs: official sites, or links I gave you. Never invent a link; leave it out if unsure.
+- My spaces today: ${spaces}. Reuse them when they fit. Add a new space (id: lowercase letters, digits, "-") only for a clearly separate area, such as a client or studies. At most 4 spaces. Every space you fill must be listed in "spaces".
+- "color" is one of: coral, blue, yellow, mint, lilac, pink, peach, ink. "emoji" is a single emoji.
+- Per space at most 12 links, 8 projects, 5 mixes (2 to 8 links each), 10 tasks, 10 ideas.
+- mixes: "at" is "HH:MM" or "" (no reminder); "days" uses 0 = Sunday … 6 = Saturday.
+- projects "status": active, paused or done. ideas "col": ideas, next, building or shipped; "tag": Artifact, App, Work, Learn or Life; "project" is the exact name of one of the projects.
+- settings: include only what I told you. "lang": en, fr or ar. "city" in English, with "lat" and "lng" (4 decimals). "method" (prayer calculation) is one of: ${Object.keys(P.METHODS).join(", ")}. Optional numbers: "focus" (minutes, 5–120), "waterGoal" (cups, 1–20), "wirdGoal" (Quran pages a day, 1–60).
+- Never include passwords, API keys, tokens or other private data.`;
+}
+function aiParse(txt) {
+  txt = String(txt || "");
+  const fence = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  let src = fence ? fence[1] : txt;
+  const a = src.indexOf("{"), b = src.lastIndexOf("}"); if (a < 0 || b <= a) return null;
+  try { const d = JSON.parse(src.slice(a, b + 1)); return d && typeof d === "object" && (Array.isArray(d.spaces) || d.settings) ? d : null; } catch { return null; }
+}
+let aiData = null;
+function aiPreview() {
+  const box = $("#aiPrev"), btn = $("#aiApply"), v = $("#aiReply")?.value.trim(); if (!box) return;
+  aiData = v ? aiParse(v) : null;
+  btn.disabled = true;
+  if (!v) { box.innerHTML = ""; return; }
+  if (!aiData) { box.innerHTML = `<p class="ai-bad">${esc(T("ai_bad"))}</p>`; return; }
+  const r = mergeSetupInto(structuredClone(mz), aiData), n = setupTotals(r);
+  if (!r.spaces.length && !r.settings.length) { box.innerHTML = `<p class="ai-bad">${esc(T("ai_empty"))}</p>`; return; }
+  const bits = c => [["l", "ai_n_links"], ["p", "ai_n_projects"], ["m", "ai_n_mixes"], ["t", "ai_n_tasks"], ["i", "ai_n_ideas"]].filter(([k]) => c[k]).map(([k, key]) => `<span class="pill">${esc(T(key, { n: digits(c[k]) }))}</span>`).join("");
+  box.innerHTML = `<h4>${esc(T("ai_will_add"))}</h4><ul>${r.spaces.map(c => `<li><b>${esc(c.emoji)} ${esc(c.name)}</b>${c.isNew ? ` <span class="sticker s-mint">${esc(T("ai_new_space"))}</span>` : ""}<div class="ai-bits">${bits(c)}</div></li>`).join("")}
+    ${r.settings.length ? `<li><b>⚙️ ${esc(T("settings"))}</b><div class="ai-bits">${r.settings.map(k => `<span class="pill">${esc(k)}</span>`).join("")}</div></li>` : ""}</ul>`;
+  btn.disabled = false;
 }
 
 // ---------- onboarding ----------
@@ -2101,6 +2221,8 @@ const A = {
   },
   "page-photo": () => pickPhoto(true),
   "set-tab": el => { setTab = el.dataset.tab; showSetTab(); },
+  "ai-copy": async el => { try { await navigator.clipboard.writeText(aiPrompt()); el.textContent = "✓ " + T("ai_copied"); setTimeout(() => (el.textContent = T("ai_copy")), 1800); } catch { toast(T("ai_copy_fail")); } },
+  "ai-apply": () => { if (!aiData) return; const d = aiData; aiData = null; closeOverlay(); mergeSetup(d); },
   "set-jump": el => { const t = document.getElementById(el.dataset.to); t?.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" }); },
   tab: el => { todayTab = el.dataset.tab; renderToday(); (todayTab === "notes" ? $("#notesArea") : $("#taskInput"))?.focus(); },
   pray: el => togglePrayed(el.dataset.key),

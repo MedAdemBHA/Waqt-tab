@@ -59,6 +59,8 @@ Three short steps the first time: say hello, set your city (or tap **Use my loca
 
 **Firefox**: open `about:debugging` → This Firefox → Load Temporary Add-on, and pick `dist/waqt-firefox-1.3.0.zip`.
 
+**Set it up in 2 minutes with AI**: Settings → ✨ **Set up with AI** → *Copy prompt*. Paste it into Claude, ChatGPT, Gemini or any free AI chat, answer its few questions (what you do, your projects, the sites you use daily, your city), then paste its reply back into Waqt. You see what will be added before anything changes. It fills your spaces, shortcuts, projects, launchers, tasks, ideas and prayer city. It only adds, never deletes, and Waqt itself sends nothing anywhere.
+
 Optional: Settings → Your data → **Import** a setup file (a JSON export from another Waqt) to add spaces, projects, launchers and ideas at once. Importing only adds; it never deletes.
 
 ## What it does
