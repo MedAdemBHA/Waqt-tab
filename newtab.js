@@ -619,6 +619,8 @@ function journeyView(now = new Date()) {
   if (h >= maghrib && h < isha + .5) return "dusk";
   return "night";
 }
+// Focus sounds: generated noise first, then the instrumental tracks in music/.
+const AMB_KINDS = ["off", "rain", "waves", "brown", "lofi", "piano", "pads", "oud", "train"];
 const sceneKey = th => th === "photo" ? "photo" + (fsPhoto || "").length : th;
 // The painted scenes live in scenes.js; it asks here whether the timer runs, which part of the day it is and if it rains.
 if (window.Riso) Riso.opts = () => { try { return { running: pomo.status === "running", view: journeyView(), rain: S().sound.ambient === "rain" }; } catch { return { running: false, view: "day", rain: false }; } };
@@ -807,7 +809,7 @@ function renderFs() {
     </div>
     <footer class="fs-bottom">
       <div class="fs-lvl">${mascot(lv)}<div><b>${esc(T("lvl_" + lv))}</b><span><span id="fsFocus">🍅 ${esc(hm(todayFocus()))}</span> · ${esc(T("fs_sessions", { n: digits(today.sessions || 0) }))}</span></div></div>
-      <div class="fs-sound"><select class="mini-select fs-amb-pick" data-amb-pick="1" aria-label="${esc(T("focus_sound"))}">${["off", "rain", "waves", "brown"].map(v => `<option value="${v}" ${S().sound.ambient === v ? "selected" : ""}>${esc(T("snd_" + v))}</option>`).join("")}</select>${soundRow("fsVol")}</div>
+      <div class="fs-sound"><select class="mini-select fs-amb-pick" data-amb-pick="1" aria-label="${esc(T("focus_sound"))}">${AMB_KINDS.map(v => `<option value="${v}" ${S().sound.ambient === v ? "selected" : ""}>${esc(T("snd_" + v))}</option>`).join("")}</select>${soundRow("fsVol")}</div>
     </footer>`);
   updateFs();
 }
@@ -892,7 +894,7 @@ function renderPomo() {
         <div class="row" style="justify-content:space-between">
           <div class="cycles" title="${esc(T("until_long", { n: every - filled }))}">${Array.from({ length: every }, (_, i) => `<i class="${i < filled ? "on" : ""}"></i>`).join("")}</div>
           <span class="row" style="gap:6px"><button class="icon-btn small chime-btn" data-act="pomo-chime" aria-pressed="${s.sound.chime !== false}" title="${esc(T("chime"))}" aria-label="${esc(T("chime"))}">${s.sound.chime !== false ? "🔔" : "🔕"}</button>
-          <select id="ambient" class="mini-select" aria-label="${esc(T("focus_sound"))}" title="${esc(T("focus_sound"))}">${["off", "rain", "waves", "brown"].map(v => `<option value="${v}" ${s.sound.ambient === v ? "selected" : ""}>${esc(T("snd_" + v))}</option>`).join("")}</select></span>
+          <select id="ambient" class="mini-select" aria-label="${esc(T("focus_sound"))}" title="${esc(T("focus_sound"))}">${AMB_KINDS.map(v => `<option value="${v}" ${s.sound.ambient === v ? "selected" : ""}>${esc(T("snd_" + v))}</option>`).join("")}</select></span>
         </div>
       </div>
     </div>

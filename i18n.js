@@ -364,3 +364,7 @@ Object.assign(MZ_I18N.ar, { fst_journey: "الرحلة", jr_auto: "تلقائي"
 Object.assign(MZ_I18N.en, { face: "Clock style", face_ring: "Ring", face_flip: "Flip clock", face_sand: "Hourglass" });
 Object.assign(MZ_I18N.fr, { face: "Style d'horloge", face_ring: "Anneau", face_flip: "Horloge à volets", face_sand: "Sablier" });
 Object.assign(MZ_I18N.ar, { face: "شكل الساعة", face_ring: "دائرة", face_flip: "ساعة قلّابة", face_sand: "ساعة رملية" });
+
+Object.assign(MZ_I18N.en, { snd_lofi: "🎧 Lo-fi study", snd_piano: "🎹 Soft piano", snd_pads: "🌅 Calm ambient", snd_oud: "🪕 Oud & strings", snd_train: "🚆 Night train" });
+Object.assign(MZ_I18N.fr, { snd_lofi: "🎧 Lo-fi étude", snd_piano: "🎹 Piano doux", snd_pads: "🌅 Ambiance calme", snd_oud: "🪕 Oud et cordes", snd_train: "🚆 Train de nuit" });
+Object.assign(MZ_I18N.ar, { snd_lofi: "🎧 لوفاي للمذاكرة", snd_piano: "🎹 بيانو هادئ", snd_pads: "🌅 أجواء هادئة", snd_oud: "🪕 عود ووتريات", snd_train: "🚆 قطار الليل" });
