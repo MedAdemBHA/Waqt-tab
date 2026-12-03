@@ -1714,7 +1714,7 @@ function renderJournal() {
         <header class="jday-head">
           ${q ? `<h3>${esc(T("results", { n: all.length }))}</h3><button class="btn small ghost" data-act="j-clear">${esc(T("j_clear"))}</button>` : `<h3>${esc(selDate.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }))}</h3>${selDay === today ? `<span class="sticker s-mint">${esc(T("view_today"))}</span>` : ""}`}
         </header>
-        ${q ? "" : dayDetails(selDay, all, todos, tdone)}${q ? "" : `
+        ${q ? "" : `
         <form class="jcompose" data-form="jnote">
           ${kindPicker(jKind, "j-kind")}
           <textarea id="jnoteInput" dir="auto" rows="2" maxlength="4000" placeholder="${esc(T("j_ph_" + jKind))}" aria-label="${esc(T("j_ph_" + jKind))}"></textarea>
