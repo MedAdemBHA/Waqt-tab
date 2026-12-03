@@ -384,7 +384,7 @@ function renderPlayer() { // the verse as a mushaf page: surah band, details, wh
       <button class="listen-pill ${reciting ? "on" : ""}" data-act="verse-play"><span class="fill" id="plBar"></span><span class="lbl">${reciting ? ICON.pause : ICON.play}<span>${esc(reciting ? T("pause") : T("listen"))}</span></span></button>
       <select class="mini-select reciter-pick" data-set="reciter" aria-label="${esc(T("reciter"))}" title="${esc(T("reciter"))}">${RECITERS.map(([id, n]) => opt(id, S().reciter, reciterName(id, n))).join("")}</select>
       <button class="icon-btn nav fwd" data-act="ayah-next" aria-label="${esc(T("next_ayah"))}" title="${esc(T("next_ayah"))}">${ICON.chev}</button>
-      <label class="keep" title="${esc(T("keep_playing"))}"><input type="checkbox" data-act="ayah-loop" ${player.loop ? "checked" : ""}><span>${esc(T("keep_playing"))}</span></label>
+      <label class="keep" title="${esc(T("keep_playing"))}"><input type="checkbox" data-act="ayah-loop" ${player.loop ? "checked" : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>${esc(T("keep_playing"))}</span></label>
     </footer>`;
   updateProgress();
 }
@@ -1393,7 +1393,7 @@ function renderAthkar() {
       <div><span class="sticker s-lilac">📿 ${esc(T("athkar"))}</span><h3>${esc(T("ath_tasbih"))}</h3><p class="ath-ctx">${esc(T("tb_hint"))}</p></div>
       <div class="ath-ring" style="--p:${Math.round(full / list.length * 100)}"><b><bdi>${digits(full)}/${digits(list.length)}</bdi></b></div>
     </div>
-    <div class="ath-tabs seg" role="tablist">${ATH_KINDS.map(([v, e]) => `<button role="tab" data-act="ath-card" data-kind="${v}" aria-selected="${v === "tasbih"}">${e} ${esc(T("ath_short_" + v))}</button>`).join("")}</div>
+    <div class="ath-tabs seg" role="tablist">${ATH_KINDS.map(([v, e]) => `<button role="tab" data-act="ath-card" data-kind="${v}" aria-selected="${v === "tasbih"}"><span aria-hidden="true">${e}</span><span class="t-l">${esc(T("ath_short_" + v))}</span></button>`).join("")}</div>
     ${renderTasbih()}`;
     return;
   }
@@ -1405,7 +1405,7 @@ function renderAthkar() {
       <div><span class="sticker s-lilac">📿 ${esc(T("athkar"))}</span>${streak > 1 ? ` <span class="ath-streak">🔥 ${esc(T("ath_streak", { n: digits(streak) }))}</span>` : ""}<h3>${esc(T("ath_" + k))}</h3><p class="ath-ctx">${esc(athContext(k))}</p></div>
       <div class="ath-ring" style="--p:${pct}"><b><bdi>${digits(done)}/${digits(total)}</bdi></b></div>
     </div>
-    <div class="ath-tabs seg" role="tablist">${ATH_KINDS.map(([v, e]) => `<button role="tab" data-act="ath-card" data-kind="${v}" aria-selected="${v === k}">${e} ${esc(T("ath_short_" + v))}${v !== "tasbih" && athDoneN(v) === athList(v).length ? " ✓" : ""}${v === sug && v !== k ? ` <i class="ath-now" title="${esc(T("ath_now"))}"></i>` : ""}</button>`).join("")}</div>
+    <div class="ath-tabs seg" role="tablist">${ATH_KINDS.map(([v, e]) => `<button role="tab" data-act="ath-card" data-kind="${v}" aria-selected="${v === k}"><span aria-hidden="true">${e}</span><span class="t-l">${esc(T("ath_short_" + v))}</span>${v !== "tasbih" && athDoneN(v) === athList(v).length ? " ✓" : ""}${v === sug && v !== k ? ` <i class="ath-now" title="${esc(T("ath_now"))}"></i>` : ""}</button>`).join("")}</div>
     ${nx ? `<button class="ath-peek" data-act="ath-open" data-kind="${k}" data-i="${next}" lang="ar" dir="rtl"><span>${nx.q ? esc(nx[S().lang === "fr" ? "fr" : "en"]) : esc(nx.ar)}</span><em>${athCount(k, next) ? `${digits(athCount(k, next))}/` : "×"}${digits(nx.n)}</em></button>`
          : `<p class="ath-complete">✓ ${esc(T("ath_all_done"))}</p>`}
     <button class="btn primary ath-go" data-act="ath-open" data-kind="${k}" data-i="${Math.max(0, next)}">${esc(done ? (nx ? T("ath_continue") : T("ath_again")) : T("ath_start"))}${k === sug ? "" : ` · ${esc(T("ath_" + k))}`}</button>`;
@@ -1426,7 +1426,7 @@ function renderAthModal() {
   const { kind, i } = athView, list = athList(kind), x = list[i], c = athCount(kind, i), full = c >= x.n, tr = S().lang === "ar" ? "" : (x[S().lang === "fr" ? "fr" : "en"] || "");
   m.innerHTML = `
     <header class="ath-head">
-      <div class="seg" role="tablist">${ATH_KINDS.map(([v, e]) => `<button role="tab" data-act="ath-kind" data-kind="${v}" aria-selected="${v === kind}">${e} ${esc(T("ath_short_" + v))}</button>`).join("")}</div>
+      <div class="seg" role="tablist">${ATH_KINDS.map(([v, e]) => `<button role="tab" data-act="ath-kind" data-kind="${v}" aria-selected="${v === kind}"><span aria-hidden="true">${e}</span><span class="t-l">${esc(T("ath_short_" + v))}</span></button>`).join("")}</div>
       <button class="icon-btn" data-act="close" aria-label="${esc(T("close"))}">${ICON.x}</button>
     </header>
     <div class="ath-steps" aria-hidden="true">${list.map((y, j) => `<i class="${athCount(kind, j) >= y.n ? "done" : ""} ${j === i ? "cur" : ""}" data-act="ath-go" data-i="${j}"></i>`).join("")}</div>

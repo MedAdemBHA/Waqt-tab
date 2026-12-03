@@ -864,3 +864,23 @@ body.zen .mix-info, body.zen .mix-new { display: none; }
 .tb-form #tbText { flex: 1 1 180px; min-width: 0; }
 .tb-form #tbN { width: 76px; }
 body.zen .card.athkar .ath-peek { display: flex; }
+
+/* Athkar tabs never collapse; in a narrow card only the chosen tab keeps its word. */
+.card.athkar { container-type: inline-size; }
+.ath-tabs { flex: none; overflow: visible; }
+.ath-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; }
+@container (max-width: 440px) { .ath-tabs button:not([aria-selected="true"]) .t-l { display: none; } .ath-tabs button[aria-selected="true"] { flex: 2.2; } }
+
+/* "Keep playing": a small toggle chip instead of the system checkbox. */
+.keep { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: none; padding: 7px 12px; border-radius: 999px; border: 1.5px solid var(--soft-line);
+  background: var(--surface); color: var(--muted); font: 600 12px/1.2 var(--f-body); white-space: nowrap; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.keep input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.keep svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.keep:has(input:checked) { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.keep:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+.keep:hover { border-color: var(--ink); }
+
+/* Athkar parts keep their size; a short card scrolls instead of squeezing them. */
+.card.athkar > * { flex-shrink: 0; }
+body.zen .card.athkar .ath-top .sticker { display: none; }
+body.zen .card.athkar .ath-top h3 { margin-top: 0; font-size: 18px; }
