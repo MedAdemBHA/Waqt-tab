@@ -165,7 +165,7 @@ const addDays = (key, n) => { const [y, m, d] = key.split("-").map(Number); retu
 function applyTheme() {
   const t = S().theme;
   if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
-  document.documentElement.classList.toggle("scene-bg", S().pageBg !== "plain");
+  applyPageBg();
   const b = $("#themeBtn"); if (b) { if (b.dataset.t && b.dataset.t !== (t || "auto")) flash(b, "spin"); b.dataset.t = t || "auto"; }
 }
 function applyLang() {
@@ -634,7 +634,7 @@ function fsScene(th, where) {
   if (th !== "photo") return journeyScene(where, th);
   return (fsPhoto ? `<div class="fs-photo" style="background-image:url(&quot;${fsPhoto}&quot;)"></div>` : "") + '<div class="fs-shade"></div>';
 }
-function pickPhoto() {
+function pickPhoto(forPage) {
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
   inp.onchange = async () => {
     const file = inp.files?.[0]; if (!file) return;
@@ -642,12 +642,36 @@ function pickPhoto() {
       const bmp = await createImageBitmap(file), k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
       c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
       fsPhoto = c.toDataURL("image/jpeg", 0.85); await store.set({ fsPhoto });
-      S().fsTheme = "photo"; save(); renderFs(); renderPomo();
+      if (forPage) { S().pageBg = "photo"; save(); applyPageBg(); refreshBgPicker(); } else { S().fsTheme = "photo"; save(); renderFs(); renderPomo(); }
     } catch { toast(T("photo_bad")); }
   };
   inp.click();
 }
-function loadPhoto() { if (fsPhoto !== null) return; fsPhoto = ""; store.get(["fsPhoto"]).then(o => { const v = String(o.fsPhoto || ""); fsPhoto = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) ? v : ""; renderFs(); renderPomo(); }); }
+function loadPhoto() { if (fsPhoto !== null) return; fsPhoto = ""; store.get(["fsPhoto"]).then(o => { const v = String(o.fsPhoto || ""); fsPhoto = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) ? v : ""; renderFs(); renderPomo(); applyPageBg(); }); }
+// Home background: a painted scene (one that follows the time of day, or a fixed one), your own photo, or plain paper.
+const PAGE_BGS = ["journey", "dawn", "day", "golden", "dusk", "night", "midnight", "aurora", "sunset", "forest", "ocean", "stars", "paper", "photo", "plain"];
+const pageBg = () => { const v = S().pageBg; return v === "scene" || !PAGE_BGS.includes(v) ? "journey" : v; };
+const pageBgName = v => v === "journey" ? T("page_bg_auto") : v === "plain" ? T("page_bg_plain") : JR_VIEWS.includes(v) ? T("jr_" + v) : T("fst_" + v);
+function applyPageBg() {
+  const v = pageBg(), root = document.documentElement, photo = v === "photo";
+  if (photo && fsPhoto === null) loadPhoto();
+  const has = photo && !!fsPhoto;
+  root.classList.toggle("scene-bg", v !== "plain" && !photo);
+  root.classList.toggle("photo-bg", has);
+  const box = $(".page-bg"), cv = $(".page-bg canvas");
+  if (cv && !photo) cv.dataset.th = v;
+  if (box) box.style.backgroundImage = has ? `url("${fsPhoto}")` : "";
+}
+function bgPicker() {
+  const cur = pageBg();
+  return `<div class="bg-grid" role="radiogroup" aria-label="${esc(T("page_bg"))}">${PAGE_BGS.map(v => `<button type="button" class="bg-th" role="radio" data-act="page-bg-set" data-v="${v}" aria-checked="${v === cur}">${
+    v === "plain" ? `<span class="bg-plain"></span>` : v === "photo" ? `<span class="look-ph bg-ph" ${fsPhoto ? `style="background-image:url(&quot;${fsPhoto}&quot;)"` : ""}>${fsPhoto ? "" : SVG_IMG}</span>` : `<canvas class="bg-cv" data-look="${v}" data-where="page"></canvas>`
+  }<span>${esc(pageBgName(v))}</span></button>`).join("")}</div>${cur === "photo" ? `<button type="button" class="btn small" data-act="page-photo">${SVG_IMG} ${esc(T("photo_change"))}</button>` : ""}`;
+}
+function refreshBgPicker() { const w = $(".bg-wrap"); if (!w) return; w.innerHTML = bgPicker(); paintBgPicker(); }
+function paintBgPicker() {
+  requestAnimationFrame(() => $$(".bg-grid canvas.bg-cv").forEach(cv => { try { const v = cv.dataset.look; Riso.paintOnce(cv, v === "journey" ? "journey" : v, journeyView(), false, 900, 12); cv.dataset.where = "page"; } catch {} }));
+}
 
 // ---------- one sound at a time: the athan and the Quran come before music ----------
 const spot = { talks: false, playing: false, held: false, blanked: "" };
@@ -1416,9 +1440,7 @@ function openSettings(focus) {
           <label class="field">${esc(T("theme_label"))}<select data-set="theme">${opt("auto", s.theme, T("theme_auto"))}${opt("light", s.theme, T("theme_light"))}${opt("dark", s.theme, T("theme_dark"))}</select></label>
           <label class="field">${esc(T("clock"))}<select data-set="clock24">${opt("true", s.clock24, T("h24"))}${opt("false", s.clock24, T("h12"))}</select></label>
         </div>
-        <div class="form-row">
-          <label class="field">${esc(T("page_bg"))}<select data-set="pageBg">${opt("scene", s.pageBg, T("page_bg_scene"))}${opt("plain", s.pageBg, T("page_bg_plain"))}</select></label>
-        </div>
+        <div class="field bg-field" id="bgSection">${esc(T("page_bg"))}<div class="bg-wrap">${bgPicker()}</div></div>
         <div class="form-row">
           <label class="field">${esc(T("digits"))}<select data-set="digits">${opt("latn", s.digits, "123 · 12:30")}${opt("arab", s.digits, "١٢٣ · ١٢:٣٠")}</select></label>
           <label class="field">${esc(T("date_show"))}<select data-set="dateShow">${["both", "hijri_first", "greg", "hijri"].map(v => opt(v, s.dateShow, T("ds_" + v))).join("")}</select></label>
@@ -1431,7 +1453,7 @@ function openSettings(focus) {
         <span class="mono-label muted">${esc(T("keys_help"))}</span>
       </div>
     </div></div></aside>`;
-  settingsNav();
+  settingsNav(); paintBgPicker();
   if (focus) setTimeout(() => { const el = $(focus); el?.scrollIntoView({ block: "start" }); $(".sp-name", el)?.focus(); }, 30);
 }
 // A row of section chips above the settings, so any section is one tap away; the chip of the section in view lights up.
@@ -1610,6 +1632,12 @@ const A = {
   "ob-back": () => { obKeep(); showOnboarding(obStep - 1); },
   "ob-skip": () => { obKeep(); showOnboarding(2); },
   "ob-preset": el => { obPreset = el.dataset.k; $$(".ob-preset").forEach(b => b.setAttribute("aria-checked", b === el)); },
+  "page-bg-set": el => {
+    const v = el.dataset.v;
+    if (v === "photo" && !fsPhoto) { loadPhoto(); setTimeout(() => { if (!fsPhoto) pickPhoto(true); else { S().pageBg = "photo"; save(); applyPageBg(); refreshBgPicker(); } }, 80); return; }
+    S().pageBg = v; save(); applyPageBg(); refreshBgPicker();
+  },
+  "page-photo": () => pickPhoto(true),
   "set-jump": el => { const t = document.getElementById(el.dataset.to); t?.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" }); },
   tab: el => { todayTab = el.dataset.tab; renderToday(); (todayTab === "notes" ? $("#notesArea") : $("#taskInput"))?.focus(); },
   pray: el => togglePrayed(el.dataset.key),

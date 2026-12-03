@@ -436,7 +436,7 @@
   function draw(cv, o) {
     const where = cv.dataset.where || "card", k = where === "card" ? 0.6 : 0.5;
     const cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !ch) return;
-    const w = Math.max(80, Math.min(900, Math.round(cw * k))), h = Math.max(60, Math.round(w * ch / cw));
+    const w = Math.max(80, Math.min(where === "page" ? 1400 : 900, Math.round(cw * k))), h = Math.max(60, Math.round(w * ch / cw));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const c = cv.getContext("2d", { willReadFrequently: true }), s = Math.max(w / 1600, h / 900);
     c.setTransform(s, 0, 0, s, (w - 1600 * s) / 2, (h - 900 * s) / 2);
@@ -444,7 +444,7 @@
     const th = cv.dataset.th, scene = SC[th === "journey" ? o.view : th] || SC.day;
     scene(c, Riso.D, Riso.t);
     if ((o.rain && where !== "page") || th === "ocean") rain(c, Riso.t, o.rain ? 1 : 0.7);
-    c.setTransform(1, 0, 0, 1, 0, 0); dither(c, w, h);
+    c.setTransform(1, 0, 0, 1, 0, 0); if (where !== "page") dither(c, w, h);
   }
   function frame(now) {
     requestAnimationFrame(frame);

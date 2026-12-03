@@ -1671,3 +1671,23 @@ html.scene-bg .page-bg canvas { opacity: .72; }
   body.zen .frame { padding-block: 8px 10px; }
   body.zen .canvas { margin-top: 2px; }
 }
+
+/* home background picker */
+.bg-field { display: flex; flex-direction: column; gap: 8px; }
+.bg-wrap { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; width: 100%; }
+.bg-th { display: flex; flex-direction: column; gap: 5px; padding: 4px; border-radius: 12px; border: 2px solid transparent; background: transparent; color: var(--fg); font: 600 11.5px var(--f-body); cursor: pointer; text-align: center; }
+.bg-th:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.bg-th[aria-checked="true"] { border-color: var(--ink); }
+.bg-th > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bg-cv, .bg-plain, .bg-ph { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 9px; border: 1.5px solid color-mix(in srgb, var(--ink) 18%, transparent); }
+.bg-plain { background: var(--bg); }
+.bg-ph { background-color: color-mix(in srgb, var(--ink) 12%, transparent); background-size: cover; background-position: center; }
+.bg-ph svg { stroke: var(--fg); }
+/* your own photo behind the page, softened at the top so the greeting stays readable */
+html.photo-bg body { background: transparent; }
+html.photo-bg .page-bg { display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: center / cover no-repeat; -webkit-mask-image: none; mask-image: none; }
+html.photo-bg .page-bg canvas { display: none; }
+html.photo-bg .page-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 78%, transparent), color-mix(in srgb, var(--bg) 25%, transparent) 40%, transparent 70%); }
+html.photo-bg[data-theme="dark"] .page-bg { filter: brightness(.55); }
+@media (prefers-color-scheme: dark) { html.photo-bg:not([data-theme="light"]) .page-bg { filter: brightness(.55); } }
