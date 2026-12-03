@@ -338,3 +338,7 @@ Object.assign(MZ_I18N.ar, { hr_short: "س", lvl_up: "ارتقيت مستوى!", 
 Object.assign(MZ_I18N.en, { fs_open: "Full screen", fs_sessions: "{n} sessions", fs_done: "{m} minutes of focus, done!", fs_done_s: "Take your break. You earned it." });
 Object.assign(MZ_I18N.fr, { fs_open: "Plein écran", fs_sessions: "{n} sessions", fs_done: "{m} minutes de concentration, bravo !", fs_done_s: "Prends ta pause, tu l'as méritée." });
 Object.assign(MZ_I18N.ar, { fs_open: "ملء الشاشة", fs_sessions: "{n} جلسات", fs_done: "{m} دقيقة تركيز، أحسنت!", fs_done_s: "خذ استراحتك، تستحقها." });
+
+Object.assign(MZ_I18N.en, { dp_wird: "Wird", dp_prayers: "Prayers", dp_athkar: "Athkar", dp_dhikr: "Dhikr", path_hint4: "Each day: wird · prayers · morning & evening athkar · 100 dhikr. Gold when all four are done." });
+Object.assign(MZ_I18N.fr, { dp_wird: "Wird", dp_prayers: "Prières", dp_athkar: "Adhkar", dp_dhikr: "Dhikr", path_hint4: "Chaque jour : wird · prières · adhkar matin et soir · 100 dhikr. Doré quand les quatre sont faits." });
+Object.assign(MZ_I18N.ar, { dp_wird: "الورد", dp_prayers: "الصلوات", dp_athkar: "الأذكار", dp_dhikr: "الذكر", path_hint4: "كل يوم: الورد · الصلوات · أذكار الصباح والمساء · ١٠٠ ذكر. ذهبي عند إتمام الأربعة." });

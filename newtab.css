@@ -1035,3 +1035,23 @@ canvas.party { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 
 @keyframes pc-out { to { opacity: 0; transform: scale(.85); } }
 .fs-ring svg { overflow: visible; }
 .fs-play:focus:not(:focus-visible) { outline: none; }
+
+/* ---------- 40-day path: four parts a day ---------- */
+.wird-path { --qw: #ffc94d; --qp: #2fbf71; --qa: #8b7cf6; --qd: #ff6fa5; }
+.day-parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-block: 4px 8px; }
+.dp { position: relative; display: flex; flex-direction: column; gap: 1px; padding: 7px 9px 9px; border-radius: 12px; background: var(--surface); border: 1.5px solid var(--soft-line); overflow: hidden; min-width: 0; }
+.dp::after { content: ""; position: absolute; inset-inline-start: 0; bottom: 0; height: 4px; width: calc(var(--f) * 100%); background: var(--c); transition: width .4s var(--ease); }
+.dp-w { --c: var(--qw); } .dp-p { --c: var(--qp); } .dp-a { --c: var(--qa); } .dp-d { --c: var(--qd); }
+.dp em { font-style: normal; font-size: 14px; line-height: 1; }
+.dp span { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp b { font: 800 14px var(--f-display); }
+.dp.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--surface)); }
+.path-grid i { position: relative; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; padding: 3px; overflow: hidden; }
+.path-grid i b { border-radius: 3px; background: color-mix(in srgb, var(--c) calc(var(--f) * 100%), color-mix(in srgb, var(--ink) 7%, transparent)); }
+.path-grid i b.q-w { --c: var(--qw); } .path-grid i b.q-p { --c: var(--qp); } .path-grid i b.q-a { --c: var(--qa); } .path-grid i b.q-d { --c: var(--qd); }
+.path-grid i.full { background: linear-gradient(135deg, #ffe48a, #ffc94d); border-color: #c98a00; box-shadow: 0 0 0 2px color-mix(in srgb, #ffc94d 40%, transparent); }
+.path-grid i.full b { opacity: .9; }
+.path-grid i.some { background: var(--surface); }
+.path-grid i.miss b { opacity: .5; }
+@container (max-width: 380px) { .dp span { display: none; } }
+.card.wird { container-type: inline-size; }

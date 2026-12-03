@@ -417,6 +417,13 @@ function renderReminder() {
 }
 
 // ---------- wird ----------
+// A day on the path has four parts: wird, the five prayers, morning + evening athkar, and dhikr (100+ in the day).
+const DHIKR_GOAL = 100;
+function dayParts(key) {
+  const d = wirdDay(key), h = ath.hist?.[key] || {}, pr = P.PRAYERS.filter(([k]) => prayed[key]?.[k]).length;
+  const parts = { w: d.met ? 1 : Math.min(1, d.read / (Number(S().wird.goal) || 10)), p: pr / 5, a: ((h.m ? 1 : 0) + (h.e ? 1 : 0)) / 2, d: Math.min(1, (h.t || 0) / DHIKR_GOAL) };
+  return { ...parts, read: d.read, pr, ath: (h.m ? 1 : 0) + (h.e ? 1 : 0), dh: h.t || 0, full: parts.w >= 1 && parts.p >= 1 && parts.a >= 1 && parts.d >= 1, score: [parts.w, parts.p, parts.a, parts.d].filter(x => x >= 1).length };
+}
 function wirdDay(key) { const g = Number(S().wird.goal) || 10, read = wird.log[key] || 0, five = P.PRAYERS.every(([k]) => prayed[key]?.[k]); return { read, met: read >= g, five }; }
 function streak() {
   let d = mzDayKey(), n = 0;
@@ -433,9 +440,11 @@ function renderWird() {
   for (let i = 0; i < days; i++) {
     const k = addDays(wird.start, i), d = wirdDay(k), future = k > today, isToday = k === today;
     if (isToday) dayIdx = i + 1;
-    if (!future && d.met && d.five) good++;
-    const cls = future ? "future" : d.met && d.five ? "good" : d.met || d.five ? "half" : isToday ? "" : "miss";
-    cells += `<i class="${cls} ${isToday ? "today" : ""}" style="--d:${i}" title="${k}"></i>`;
+    const q = dayParts(k);
+    if (!future && q.full) good++;
+    const cls = future ? "future" : q.full ? "full" : q.score || q.w + q.p + q.a + q.d > 0 ? "some" : isToday ? "" : "miss";
+    const tip = future ? k : `${k} · 📖 ${q.read} · 🕌 ${q.pr}/5 · ☀️🌙 ${q.ath}/2 · 📿 ${q.dh}`;
+    cells += `<i class="${cls} ${isToday ? "today" : ""}" style="--d:${i}" title="${esc(tip)}">${future ? "" : ["w", "p", "a", "d"].map(x => `<b class="q-${x}" style="--f:${q[x].toFixed(2)}"></b>`).join("")}</i>`;
   }
   if (!dayIdx) dayIdx = days;
   $("#wird").innerHTML = `
@@ -445,7 +454,7 @@ function renderWird() {
     </div>
     <div class="wird-stats">
       <div><b><bdi>${t.read}/${goal}</bdi></b><span>${esc(T("pages_today"))}</span></div>
-      <div><b>${good}</b><span>${esc(T("good_days"))}</span></div>
+      <div><b>${digits(good)}</b><span>${esc(T("good_days"))}</span></div>
       <div><b>${wird.page}</b><span>${esc(T("next_page"))}</span></div>
     </div>
     <div class="wird-actions">
@@ -455,9 +464,10 @@ function renderWird() {
       <a class="btn small primary" href="https://quran.com/page/${wird.page}" target="_blank" rel="noopener">${esc(T("open_page", { n: wird.page }))}</a>
     </div>
     <div class="wird-path">
-      <div class="row" style="justify-content:space-between"><span class="mono-label">${esc(T("path", { n: days, d: dayIdx }))}</span><span class="mono-label">${good}/${days}</span></div>
+      <div class="row" style="justify-content:space-between"><span class="mono-label">${esc(T("path", { n: digits(days), d: digits(dayIdx) }))}</span><span class="mono-label">${digits(good)}/${digits(days)}</span></div>
+      ${(() => { const q = dayParts(today); return `<div class="day-parts">${[["w", "📖", T("dp_wird"), `${digits(q.read)}/${digits(goal)}`], ["p", "🕌", T("dp_prayers"), `${digits(q.pr)}/${digits(5)}`], ["a", "☀️", T("dp_athkar"), `${digits(q.ath)}/${digits(2)}`], ["d", "📿", T("dp_dhikr"), `${digits(Math.min(q.dh, DHIKR_GOAL))}/${digits(DHIKR_GOAL)}`]].map(([k, e, l, v]) => `<span class="dp dp-${k} ${q[k] >= 1 ? "on" : ""}" style="--f:${q[k].toFixed(2)}"><em>${e}</em><span>${esc(l)}</span><b><bdi>${v}</bdi></b></span>`).join("")}</div>`; })()}
       <div class="path-grid">${cells}</div>
-      <span class="mono-label dim">${esc(T("path_hint"))}</span>
+      <span class="mono-label dim">${esc(T("path_hint4"))}</span>
     </div>`;
 }
 function logPages(n) {
@@ -1445,7 +1455,12 @@ function athMark(kind) {
   const k = mzDayKey(); ath.hist[k] = { ...(ath.hist[k] || {}), [kind[0]]: 1 };
   const keys = Object.keys(ath.hist).sort(); while (keys.length > 90) delete ath.hist[keys.shift()];
 }
-function athSave() { clearTimeout(athT); athT = setTimeout(() => store.set({ athkar: ath }), 250); }
+function athSave() {
+  const k = mzDayKey(), tot = Object.values(ath.t || {}).reduce((a, n) => a + n, 0);
+  ath.hist ||= {}; if (tot || ath.hist[k]?.t) ath.hist[k] = { ...(ath.hist[k] || {}), t: tot };
+  clearTimeout(athT); athT = setTimeout(() => store.set({ athkar: ath }), 250);
+  if (typeof renderWird === "function") renderWird();
+}
 function athSuggest() {
   const now = new Date(), t = prayerDay(now), full = k => athDoneN(k) === athList(k).length;
   const since = now - t[athPrayer(now)], morning = now >= t.fajr && now < t.dhuhr, evening = now >= t.asr && now < t.isha;
