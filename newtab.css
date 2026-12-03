@@ -1911,3 +1911,56 @@ html:not(.photo-bg):not(.scene-bg) .hero { background: var(--blue); }
 .verse-fs .vf-btn:focus-visible { outline: 2px solid var(--vf-gold); outline-offset: 3px; }
 .verse-fs .vf-play:focus-visible { outline-offset: 12px; }
 .verse-fs:focus { outline: none; }
+
+/* journal v2: intro, day summary, typed notes with project and #tags, inline edit */
+.jintro { margin: 4px 0 0; max-width: 640px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.jintro kbd { font: 600 11px var(--f-mono); padding: 1px 6px; border-radius: 6px; border: 1px solid var(--soft-line); background: var(--surface); }
+.cal-hint { margin: 2px 0 0; font-size: 12px; line-height: 1.45; text-align: center; }
+.jday-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.jsum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.jsum-i { position: relative; overflow: hidden; display: grid; grid-template-columns: auto 1fr; grid-template-areas: "ic val" "ic lbl"; column-gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1.5px solid var(--ink); }
+.jsum-ic { grid-area: ic; font-size: 20px; }
+.jsum-i b { grid-area: val; font: 800 18px/1.1 var(--f-display); }
+.jsum-i span:not(.jsum-ic) { grid-area: lbl; font-size: 12px; color: var(--muted); }
+.jsum-i i { position: absolute; inset-inline-start: 0; inset-block-end: 0; height: 3px; width: var(--p); background: var(--mint-s, #2fbf71); }
+.jcompose { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 16px; background: var(--surface); border: 1.5px solid var(--ink); box-shadow: var(--lift); }
+.jcompose textarea, .jedit textarea { width: 100%; resize: vertical; min-height: 56px; border: 0; outline: 0; background: transparent; color: var(--fg); font: 400 15px/1.55 var(--f-body); padding: 4px 6px; }
+.jedit textarea { border: 1.5px solid var(--soft-line); border-radius: 10px; background: var(--bg); padding: 8px 10px; }
+.jk-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.jk { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding-inline: 10px; border-radius: 999px; border: 1.5px solid transparent; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--fg); font: 600 12.5px var(--f-body); cursor: pointer; }
+.jk:hover { border-color: color-mix(in srgb, var(--ink) 30%, transparent); }
+.jk[aria-checked="true"] { background: var(--ink); color: var(--bg); }
+.jc-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.jproj { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--f-body); color: var(--muted); }
+.jproj select { max-width: 180px; }
+.jc-hint { flex: 1; font: 500 11px var(--f-mono); color: var(--muted); text-align: end; }
+.jfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.jf { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding-inline: 11px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--ink) 20%, transparent); background: var(--surface); color: var(--fg); font: 600 12.5px var(--f-body); cursor: pointer; }
+.jf b { font: 600 11px var(--f-mono); opacity: .7; }
+.jf[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.jf-sep { width: 1.5px; height: 20px; background: var(--soft-line); margin-inline: 4px; }
+.jtag { display: inline; border: 0; padding: 0 4px; border-radius: 6px; background: color-mix(in srgb, var(--blue) 14%, transparent); color: var(--blue); font: inherit; font-weight: 700; cursor: pointer; }
+.jfilters .jtag { padding: 4px 9px; border-radius: 999px; font-size: 12.5px; }
+.jtag:hover { background: color-mix(in srgb, var(--blue) 24%, transparent); }
+.jnote .jtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.jkind { font: 700 11px var(--f-mono); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.jtools { display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+.jnote:hover .jtools, .jnote:focus-within .jtools { opacity: 1; }
+@media (hover: none) { .jtools { opacity: 1; } }
+.jtext { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.55; }
+.jnote footer { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.jnote footer:empty { display: none; }
+.jpj .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--ink)); display: inline-block; margin-inline-end: 5px; border: 1px solid var(--ink); }
+.jedited { margin-inline-start: auto; font-size: 10.5px; }
+.jcheck { width: 24px; height: 24px; border-radius: 8px; border: 2px solid var(--ink); background: var(--surface); color: #17171c; font: 800 13px var(--f-body); cursor: pointer; display: grid; place-items: center; }
+.jcheck[aria-pressed="true"] { background: var(--mint); }
+.jnote.done .jtext { text-decoration: line-through; opacity: .6; }
+.jnote.k-win .jbody { border-inline-start: 4px solid var(--yellow); }
+.jnote.k-todo .jbody { border-inline-start: 4px solid var(--mint); }
+.jnote.k-idea .jbody { border-inline-start: 4px solid var(--lilac); }
+.jnote.k-learn .jbody { border-inline-start: 4px solid var(--blue); }
+.jnote.editing .jbody { gap: 10px; }
+.jempty { display: flex; flex-direction: column; gap: 4px; text-align: center; }
+.jempty b { font-size: 15px; color: var(--fg); }
+@media (max-width: 900px) { .jsum { grid-template-columns: repeat(2, minmax(0, 1fr)); } .jc-hint { display: none; } }
+.jbody footer { justify-content: flex-start; }

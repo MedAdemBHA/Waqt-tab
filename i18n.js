@@ -404,3 +404,39 @@ Object.assign(MZ_I18N.ar, { vf_open: "ملء الشاشة", vf_close: "إغلا�
 Object.assign(MZ_I18N.en, { vf_exact: "Word sync" });
 Object.assign(MZ_I18N.fr, { vf_exact: "Synchro mot à mot" });
 Object.assign(MZ_I18N.ar, { vf_exact: "تزامن كلمة بكلمة" });
+Object.assign(MZ_I18N.en, {
+  j_intro: "Your daily log: what you did, learned, won or still have to do. Tag with #words, link a project, and save any web page with",
+  j_search: "Search notes, #tags, projects…", j_type: "Type", j_project: "Project", j_no_project: "No project",
+  jk_note: "Note", jk_win: "Win", jk_todo: "To-do", jk_idea: "Idea", jk_learn: "Learned",
+  j_ph_note: "What's on your mind? Use #tags…", j_ph_win: "What went well today?", j_ph_todo: "Something to do…", j_ph_idea: "An idea worth keeping…", j_ph_learn: "What did you learn?",
+  j_hint: "Enter to save · Shift+Enter new line · #tag", j_done: "Mark done", j_undo: "Mark not done", j_edited: "edited",
+  j_sum_prayers: "prayers", j_sum_focus: "focus", j_sum_wird: "Quran pages", j_sum_todos: "to-dos done",
+  j_all: "All", j_clear: "Clear search", j_none: "No notes match.", j_cal_hint: "Dots show days with notes. Pick a day to read or add to it.",
+  j_empty_t: "Nothing written for this day yet.", j_empty_s: "Write above, or on any site press Alt+Shift+S to save the page here with a screenshot.",
+  focus_mode: "Focus mode: hides the extras so prayer, verse, timer and tasks fit on one screen",
+  mixes_sub: "A launcher opens a group of sites in one tap — e.g. “Morning”: mail, calendar, Quran"
+});
+Object.assign(MZ_I18N.fr, {
+  j_intro: "Votre journal du jour : ce que vous avez fait, appris, réussi ou devez faire. Ajoutez des #tags, liez un projet, et gardez une page web avec",
+  j_search: "Chercher notes, #tags, projets…", j_type: "Type", j_project: "Projet", j_no_project: "Aucun projet",
+  jk_note: "Note", jk_win: "Réussite", jk_todo: "À faire", jk_idea: "Idée", jk_learn: "Appris",
+  j_ph_note: "Une pensée ? Utilisez des #tags…", j_ph_win: "Qu'est-ce qui s'est bien passé ?", j_ph_todo: "Une chose à faire…", j_ph_idea: "Une idée à garder…", j_ph_learn: "Qu'avez-vous appris ?",
+  j_hint: "Entrée pour enregistrer · Maj+Entrée nouvelle ligne · #tag", j_done: "Marquer fait", j_undo: "Marquer non fait", j_edited: "modifié",
+  j_sum_prayers: "prières", j_sum_focus: "focus", j_sum_wird: "pages de Coran", j_sum_todos: "tâches faites",
+  j_all: "Tout", j_clear: "Effacer", j_none: "Aucune note trouvée.", j_cal_hint: "Les points marquent les jours avec des notes. Choisissez un jour pour lire ou ajouter.",
+  j_empty_t: "Rien d'écrit pour ce jour.", j_empty_s: "Écrivez ci-dessus, ou sur n'importe quel site faites Alt+Maj+S pour garder la page avec une capture.",
+  focus_mode: "Mode focus : masque le reste pour que prière, verset, minuteur et tâches tiennent sur un écran",
+  mixes_sub: "Un lanceur ouvre un groupe de sites d'un clic — ex. « Matin » : mail, agenda, Coran"
+});
+Object.assign(MZ_I18N.ar, {
+  j_intro: "سجلّك اليومي: ما أنجزته وتعلّمته ونجحت فيه وما بقي عليك. أضف #وسوم، واربط مشروعًا، واحفظ أي صفحة ويب بـ",
+  j_search: "ابحث في الملاحظات و#الوسوم والمشاريع…", j_type: "النوع", j_project: "المشروع", j_no_project: "بلا مشروع",
+  jk_note: "ملاحظة", jk_win: "إنجاز", jk_todo: "مهمة", jk_idea: "فكرة", jk_learn: "تعلّمت",
+  j_ph_note: "ما الذي يدور في ذهنك؟ استخدم #وسوم…", j_ph_win: "ما الذي سار جيدًا اليوم؟", j_ph_todo: "شيء يجب فعله…", j_ph_idea: "فكرة تستحق الحفظ…", j_ph_learn: "ماذا تعلّمت؟",
+  j_hint: "Enter للحفظ · Shift+Enter سطر جديد · #وسم", j_done: "تمّت", j_undo: "لم تتم", j_edited: "معدّلة",
+  j_sum_prayers: "صلوات", j_sum_focus: "تركيز", j_sum_wird: "صفحات قرآن", j_sum_todos: "مهام منجزة",
+  j_all: "الكل", j_clear: "مسح البحث", j_none: "لا توجد ملاحظات مطابقة.", j_cal_hint: "النقاط تعني أيامًا فيها ملاحظات. اختر يومًا لتقرأ أو تضيف.",
+  j_empty_t: "لم تكتب شيئًا لهذا اليوم بعد.", j_empty_s: "اكتب في الأعلى، أو من أي موقع اضغط Alt+Shift+S لحفظ الصفحة هنا مع لقطة شاشة.",
+  focus_mode: "وضع التركيز: يخفي الإضافات لتظهر الصلاة والآية والمؤقت والمهام في شاشة واحدة",
+  mixes_sub: "الحزمة تفتح مجموعة مواقع بلمسة واحدة — مثلًا «الصباح»: البريد، التقويم، القرآن"
+});

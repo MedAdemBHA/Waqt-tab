@@ -1465,18 +1465,47 @@ document.addEventListener("drop", e => {
 });
 
 // ---------- journal: notes saved from any site (link, time, screenshot) on a calendar ----------
-let calMonth = null, selDay = "", noteQ = "";
+let calMonth = null, selDay = "", noteQ = "", jKind = "note", jProj = "", jFilter = "all", noteEdit = null;
+// Each note has a type, optional project, and #tags written right in the text.
+const J_KINDS = ["note", "win", "todo", "idea", "learn"];
+const J_ICON = { note: "📝", win: "🏆", todo: "☑️", idea: "💡", learn: "📚" };
+const noteKind = n => J_KINDS.includes(n.kind) ? n.kind : "note";
+const noteTags = t => [...new Set([...String(t || "").matchAll(/#([\p{L}\p{N}_-]{1,30})/gu)].map(m => m[1].toLowerCase()))].slice(0, 12);
+const noteProj = n => { for (const sp of mz.spaces) { const p = mz.sp[sp.id]?.projects?.find(x => x.id === n.project); if (p) return p; } return null; };
+const tagText = t => esc(t).replace(/#([\p{L}\p{N}_-]{1,30})/gu, (m, g) => `<button type="button" class="jtag" dir="auto" data-act="j-tag" data-t="${g.toLowerCase()}">#${g}</button>`);
+function projOptions(cur, spaceId) {
+  const ps = (mz.sp[spaceId || SPACE().id]?.projects || []);
+  return `<option value="">${esc(T("j_no_project"))}</option>` + ps.map(p => `<option value="${esc(p.id)}" ${p.id === cur ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+}
+const kindPicker = (cur, act) => `<div class="jk-row" role="radiogroup" aria-label="${esc(T("j_type"))}">${J_KINDS.map(k => `<button type="button" class="jk" role="radio" data-act="${act}" data-k="${k}" aria-checked="${k === cur}"><span aria-hidden="true">${J_ICON[k]}</span>${esc(T("jk_" + k))}</button>`).join("")}</div>`;
 const domain = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const saveNotes = () => store.set({ notes });
 function noteCard(n) {
-  const sp = mz.spaces.find(s => s.id === n.space), at = new Date(n.at);
-  return `<article class="jnote ${n.id === fresh ? "new" : ""}" data-id="${esc(n.id)}">
+  const sp = mz.spaces.find(s => s.id === n.space), at = new Date(n.at), k = noteKind(n), pj = noteProj(n);
+  if (noteEdit === n.id) return `<article class="jnote editing" data-id="${esc(n.id)}">
+    <time><bdi>${fmt(at)}</bdi></time>
+    <form class="jbody jedit" data-form="jedit" data-id="${esc(n.id)}">
+      ${kindPicker(k, "j-ekind")}
+      <textarea id="jeditText" dir="auto" rows="3" maxlength="4000" aria-label="${esc(T("edit"))}">${esc(n.text || "")}</textarea>
+      <div class="jc-foot"><label class="jproj"><span>${esc(T("j_project"))}</span><select id="jeditProj">${projOptions(n.project, n.space)}</select></label><span class="jc-hint">${esc(T("j_hint"))}</span>
+        <button type="button" class="btn small ghost" data-act="note-cancel">${esc(T("cancel"))}</button><button class="btn small primary">${esc(T("save"))}</button></div>
+    </form>
+  </article>`;
+  return `<article class="jnote k-${k} ${n.id === fresh ? "new" : ""} ${k === "todo" && n.done ? "done" : ""}" data-id="${esc(n.id)}">
     <time><bdi>${fmt(at)}</bdi>${noteQ ? `<small>${esc(at.toLocaleDateString(locale(), { day: "numeric", month: "short" }))}</small>` : ""}</time>
     <div class="jbody">
+      <div class="jtop">
+        ${k === "todo" ? `<button type="button" class="jcheck" data-act="note-todo" data-id="${esc(n.id)}" aria-pressed="${!!n.done}" aria-label="${esc(T(n.done ? "j_undo" : "j_done"))}">${n.done ? "✓" : ""}</button>` : `<span class="jkind" title="${esc(T("jk_" + k))}">${J_ICON[k]} ${esc(T("jk_" + k))}</span>`}
+        <span class="jtools"><button class="icon-btn small" data-act="note-edit" data-id="${esc(n.id)}" aria-label="${esc(T("edit"))}" title="${esc(T("edit"))}">${ICON.edit}</button><button class="icon-btn small x" data-act="note-del" data-id="${esc(n.id)}" aria-label="${esc(T("delete"))}" title="${esc(T("delete"))}">${ICON.x}</button></span>
+      </div>
       ${n.url ? `<a class="jsite" href="${esc(n.url)}" target="_blank" rel="noopener" title="${esc(n.url)}">${iconFor(n.url, n.title || domain(n.url))}<b>${esc(n.title || domain(n.url))}</b><span class="mono-label">${esc(domain(n.url))}</span></a>` : ""}
-      ${n.text ? `<p>${esc(n.text)}</p>` : ""}
+      ${n.text ? `<p class="jtext" dir="auto">${tagText(n.text)}</p>` : ""}
       ${n.shot ? `<button class="jshot" data-act="shot-open" data-id="${esc(n.id)}" title="${esc(T("shot_hint"))}"><img data-shot="${esc(n.id)}" alt=""></button>` : ""}
-      <footer>${sp ? `<span class="pill" data-color="${esc(sp.color)}">${esc(sp.emoji)} ${esc(sp.name)}</span>` : ""}<button class="icon-btn small x" data-act="note-del" data-id="${esc(n.id)}" aria-label="${esc(T("delete"))}" title="${esc(T("delete"))}">${ICON.x}</button></footer>
+      <footer>
+        ${pj ? `<span class="pill jpj" data-color="${esc(pj.color)}" title="${esc(T("j_project"))}"><span class="dot"></span>${esc(pj.name)}</span>` : ""}
+        ${sp ? `<span class="pill" data-color="${esc(sp.color)}">${esc(sp.emoji)} ${esc(sp.name)}</span>` : ""}
+        ${n.edited ? `<span class="mono-label jedited">${esc(T("j_edited"))}</span>` : ""}
+      </footer>
     </div>
   </article>`;
 }
@@ -1491,11 +1520,20 @@ function renderJournal() {
     cells += `<button class="cal-day ${c ? "has" : ""} ${k === today ? "is-today" : ""} ${k === selDay && !noteQ ? "sel" : ""}" data-act="cal-day" data-day="${k}" aria-label="${k}${c ? ` · ${c}` : ""}"><span>${d}</span>${c ? `<i>${"<b></b>".repeat(Math.min(3, c))}</i>` : ""}</button>`;
   }
   const q = noteQ.trim().toLowerCase();
-  const list = (q ? notes.filter(n => `${n.text} ${n.title} ${n.url}`.toLowerCase().includes(q)) : byDay[selDay] || []).slice().sort((a, b) => (q ? b.at - a.at : a.at - b.at));
+  const hay = n => `${n.text} ${n.title} ${n.url} ${T("jk_" + noteKind(n))} ${noteProj(n)?.name || ""}`.toLowerCase();
+  const all = (q ? notes.filter(n => q.startsWith("#") ? noteTags(n.text).includes(q.slice(1)) : hay(n).includes(q)) : byDay[selDay] || []).slice().sort((a, b) => (q ? b.at - a.at : a.at - b.at));
+  const counts = {}; for (const n of all) counts[noteKind(n)] = (counts[noteKind(n)] || 0) + 1;
+  if (jFilter !== "all" && !counts[jFilter]) jFilter = "all";
+  const list = jFilter === "all" ? all : all.filter(n => noteKind(n) === jFilter);
   const [sy, sm, sd] = selDay.split("-").map(Number), selDate = new Date(sy, sm - 1, sd);
+  // what the day held: prayers, focus, Quran pages, to-dos
+  const pc = P.PRAYERS.filter(([k]) => prayed[selDay]?.[k]).length, fm = stats[selDay]?.focusMin || 0, wr = wird?.log?.[selDay] || 0;
+  const todos = all.filter(n => noteKind(n) === "todo"), tdone = todos.filter(n => n.done).length;
+  const sum = (icon, val, label, pct) => `<div class="jsum-i"><span class="jsum-ic" aria-hidden="true">${icon}</span><b>${val}</b><span>${esc(label)}</span>${pct != null ? `<i style="--p:${Math.round(Math.min(1, pct) * 100)}%"></i>` : ""}</div>`;
+  const tagsHere = [...new Set(all.flatMap(n => noteTags(n.text)))].slice(0, 14);
   $("#v-journal").innerHTML = `
-    <div class="view-head"><h2>${esc(T("view_journal"))} <span class="muted">· <kbd>Alt+Shift+S</kbd></span></h2>
-      <label class="search jsearch">${'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'}<input id="jq" type="search" placeholder="${esc(T("search_notes"))}" value="${esc(noteQ)}" autocomplete="off"></label></div>
+    <div class="view-head"><div><h2>${esc(T("view_journal"))}</h2><p class="jintro">${esc(T("j_intro"))} <kbd>Alt+Shift+S</kbd></p></div>
+      <label class="search jsearch">${'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'}<input id="jq" type="search" placeholder="${esc(T("j_search"))}" value="${esc(noteQ)}" autocomplete="off"></label></div>
     <div class="journal">
       <aside class="card cal">
         <div class="cal-head">
@@ -1505,16 +1543,32 @@ function renderJournal() {
         </div>
         <div class="cal-grid">${[1, 2, 3, 4, 5, 6, 0].map(d => `<span class="cal-dow">${esc(dayName(d))}</span>`).join("")}${cells}</div>
         <button class="btn small" data-act="cal-today">${esc(T("today_btn"))}</button>
+        <p class="cal-hint muted">${esc(T("j_cal_hint"))}</p>
       </aside>
       <section class="jday">
         <header class="jday-head">
-          ${q ? `<h3>${esc(T("results", { n: list.length }))}</h3>` : `<h3>${esc(selDate.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }))}</h3><span class="pill">${list.length}</span>`}
+          ${q ? `<h3>${esc(T("results", { n: all.length }))}</h3><button class="btn small ghost" data-act="j-clear">${esc(T("j_clear"))}</button>` : `<h3>${esc(selDate.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }))}</h3>${selDay === today ? `<span class="sticker s-mint">${esc(T("view_today"))}</span>` : ""}`}
         </header>
-        ${q ? "" : `<form class="row jadd" data-form="jnote"><input type="text" id="jnoteInput" class="grow" placeholder="${esc(T("quick_note_ph"))}" maxlength="4000" aria-label="${esc(T("quick_note_ph"))}"><button class="icon-btn ink" aria-label="${esc(T("add"))}">${ICON.plus}</button></form>`}
-        <div class="jlist">${list.length ? list.map(noteCard).join("") : `<div class="empty jempty">${esc(T("journal_empty"))}</div>`}</div>
+        ${q ? "" : `<div class="jsum">${sum("🕌", `${digits(pc)}/${digits(5)}`, T("j_sum_prayers"), pc / 5)}${sum("⏱️", hm(fm), T("j_sum_focus"))}${sum("📖", digits(wr), T("j_sum_wird"), wr / (Number(S().wird.goal) || 10))}${sum("☑️", `${digits(tdone)}/${digits(todos.length)}`, T("j_sum_todos"), todos.length ? tdone / todos.length : null)}</div>
+        <form class="jcompose" data-form="jnote">
+          ${kindPicker(jKind, "j-kind")}
+          <textarea id="jnoteInput" dir="auto" rows="2" maxlength="4000" placeholder="${esc(T("j_ph_" + jKind))}" aria-label="${esc(T("j_ph_" + jKind))}"></textarea>
+          <div class="jc-foot">
+            <label class="jproj"><span>${esc(T("j_project"))}</span><select id="jProj">${projOptions(jProj)}</select></label>
+            <span class="jc-hint">${esc(T("j_hint"))}</span>
+            <button class="btn small primary">${ICON.plus} ${esc(T("add"))}</button>
+          </div>
+        </form>`}
+        ${all.length ? `<div class="jfilters">
+          <button type="button" class="jf" data-act="j-filter" data-k="all" aria-pressed="${jFilter === "all"}">${esc(T("j_all"))} <b>${digits(all.length)}</b></button>
+          ${J_KINDS.filter(k => counts[k]).map(k => `<button type="button" class="jf" data-act="j-filter" data-k="${k}" aria-pressed="${jFilter === k}">${J_ICON[k]} ${esc(T("jk_" + k))} <b>${digits(counts[k])}</b></button>`).join("")}
+          ${tagsHere.length ? `<span class="jf-sep" aria-hidden="true"></span>${tagsHere.map(t => `<button type="button" class="jtag" dir="auto" data-act="j-tag" data-t="${esc(t)}">#${esc(t)}</button>`).join("")}` : ""}
+        </div>` : ""}
+        <div class="jlist">${list.length ? list.map(noteCard).join("") : `<div class="empty jempty">${q ? esc(T("j_none")) : `<b>${esc(T("j_empty_t"))}</b><span>${esc(T("j_empty_s"))}</span>`}</div>`}</div>
       </section>
     </div>`;
   $$("img[data-shot]").forEach(async img => { const k = `shot:${img.dataset.shot}`, r = await store.get([k]); if (r[k]) img.src = r[k]; else img.closest(".jshot")?.remove(); });
+  if (noteEdit) { const t = $("#jeditText"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
 }
 async function openShot(id) {
   const k = `shot:${id}`, r = await store.get([k]); if (!r[k]) return;
@@ -1934,6 +1988,14 @@ const A = {
   "cal-today": () => { selDay = mzDayKey(); calMonth = null; noteQ = ""; renderJournal(); },
   "shot-open": el => openShot(el.dataset.id),
   zoom: el => el.closest(".lb-frame").classList.toggle("zoomed"),
+  "j-kind": el => { jKind = el.dataset.k; const t = $("#jnoteInput"), keep = t?.value || ""; renderJournal(); const n = $("#jnoteInput"); if (n) { n.value = keep; n.focus(); } },
+  "j-ekind": el => { el.parentElement.querySelectorAll(".jk").forEach(b => b.setAttribute("aria-checked", String(b === el))); },
+  "j-filter": el => { jFilter = el.dataset.k; renderJournal(); },
+  "j-tag": el => { noteQ = "#" + el.dataset.t; jFilter = "all"; renderJournal(); },
+  "j-clear": () => { noteQ = ""; renderJournal(); },
+  "note-edit": el => { noteEdit = el.dataset.id; renderJournal(); },
+  "note-cancel": () => { noteEdit = null; renderJournal(); },
+  "note-todo": el => { const n = notes.find(x => x.id === el.dataset.id); if (!n) return; n.done = !n.done; saveNotes(); renderJournal(); },
   "note-del": el => { if (!confirm(T("delete_note_q"))) return; const id = el.dataset.id; notes = notes.filter(n => n.id !== id); saveNotes(); store.remove(`shot:${id}`); renderSubbar(); renderJournal(); },
   "proj-addlink": el => { openProject(el.dataset.id); setTimeout(() => { $("#lrows")?.insertAdjacentHTML("beforeend", linkRow()); $$("#lrows .l-label").at(-1)?.focus(); }, 40); },
   "proj-new": () => openProject(""), "proj-edit": el => openProject(el.dataset.id),
@@ -1993,6 +2055,11 @@ document.addEventListener("keydown", e => {
   if (e.key.toLowerCase() === "f" && W().timer) { fsTimer(); return; }
   const v = { t: "today", p: "projects", i: "ideas", j: "journal" }[e.key.toLowerCase()]; if (v) setView(v);
 });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+  const t = e.target; if (t.id !== "jnoteInput" && t.id !== "jeditText") return;
+  e.preventDefault(); t.closest("form")?.requestSubmit();
+});
 document.addEventListener("submit", e => {
   const f = e.target.closest("form[data-form]"); if (!f) return; e.preventDefault();
   const k = f.dataset.form, sp = SP();
@@ -2001,10 +2068,17 @@ document.addEventListener("submit", e => {
   if (k === "link") { const url = fixUrl($("#linkUrl").value), title = $("#linkTitle").value.trim(); if (!url) { toast(T("bad_url")); return; } fresh = newId(); sp.links.push({ id: fresh, title: title.slice(0, 30), url }); addingLink = false; save(); renderLinks(); }
   if (k === "project") saveProject(f);
   if (k === "mix") saveMix(f);
+  if (k === "jedit") {
+    const n = notes.find(x => x.id === f.dataset.id); if (!n) return;
+    const v = $("#jeditText").value.trim(); if (!v && !n.url && !n.shot) return;
+    n.text = v.slice(0, 4000); n.tags = noteTags(v); n.project = $("#jeditProj")?.value || ""; n.kind = f.querySelector(".jk[aria-checked='true']")?.dataset.k || noteKind(n); n.edited = Date.now();
+    noteEdit = null; saveNotes(); renderJournal(); return;
+  }
   if (k === "jnote") {
     const v = $("#jnoteInput").value.trim(); if (!v) return;
     const [y, m, d] = selDay.split("-").map(Number), at = selDay === mzDayKey() ? Date.now() : new Date(y, m - 1, d, 12).getTime();
-    fresh = newId(); notes.push({ id: fresh, at, text: v.slice(0, 4000), url: "", title: "", space: SPACE().id, shot: false });
+    jProj = $("#jProj")?.value || "";
+    fresh = newId(); notes.push({ id: fresh, at, text: v.slice(0, 4000), url: "", title: "", space: SPACE().id, shot: false, kind: jKind, project: jProj, tags: noteTags(v) });
     saveNotes(); renderSubbar(); renderJournal(); $("#jnoteInput")?.focus();
   }
   if (k === "idea") { const v = $("#ideaInput").value.trim(); if (!v) return; fresh = newId(); sp.ideas.push({ id: fresh, title: v.slice(0, 140), tag: "Idea", col: "ideas", link: "", notes: "", project: "", created: Date.now(), order: -Date.now() }); save(); renderSubbar(); renderIdeas(); $("#ideaInput").focus(); }
