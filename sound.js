@@ -6,14 +6,23 @@
   const ac = () => (ctx ||= new (root.AudioContext || root.webkitAudioContext)());
   // Athan: a real recording, streamed when it's time to pray.
   let athanEl = null;
+  // Focus noise goes quiet while the athan or a Quran recitation plays ("ducking"), and new tabs pause their music.
+  let vol = 0.7; const ducks = new Set();
+  const ambLevel = () => (ducks.size ? 0 : vol * 0.5);
+  function duck(why, on) { if (on) ducks.add(why); else ducks.delete(why); if (amb) try { amb.gain.gain.setTargetAtTime(ambLevel(), ac().currentTime, on ? 0.25 : 1); } catch {} }
+  function tell(on) {
+    duck("athan", on);
+    try { root.dispatchEvent?.(new CustomEvent("mz-athan", { detail: on })); } catch {}
+    try { root.chrome?.runtime?.sendMessage?.({ target: "page", type: "athan-state", on })?.catch?.(() => {}); } catch {}
+  }
   function athan(url, volume = 0.8) {
     stopAthan();
     if (!/^https:\/\/cdn\.aladhan\.com\//.test(String(url))) return;
     athanEl = new Audio(url); athanEl.volume = Math.max(0.05, Math.min(1, Number(volume) || 0.8));
-    athanEl.addEventListener("ended", () => { athanEl = null; });
-    athanEl.play().catch(e => { console.warn("Waqt athan:", e?.message); athanEl = null; });
+    athanEl.addEventListener("ended", () => { athanEl = null; tell(false); });
+    athanEl.play().then(() => tell(true)).catch(e => { console.warn("Waqt athan:", e?.message); athanEl = null; });
   }
-  function stopAthan() { if (athanEl) { athanEl.pause(); athanEl.removeAttribute("src"); athanEl.load(); athanEl = null; } }
+  function stopAthan() { if (athanEl) { athanEl.pause(); athanEl.removeAttribute("src"); athanEl.load(); athanEl = null; tell(false); } }
   function noise(c, type) {
     const len = c.sampleRate * 6, buf = c.createBuffer(2, len, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
@@ -48,7 +57,8 @@
       s.connect(lp).connect(swell).connect(gain); nodes.push(s, lfo, flfo);
     }
     nodes.forEach(n => n.start());
-    gain.gain.setTargetAtTime(Math.max(0, Math.min(1, Number(volume) || 0.7)) * 0.5, c.currentTime, 1.2);
+    vol = Math.max(0, Math.min(1, Number(volume) || 0.7));
+    gain.gain.setTargetAtTime(ambLevel(), c.currentTime, 1.2);
     amb = { kind, gain, nodes };
   }
   // A soft bell: three rising notes when focus ends, two falling ones when a break ends.
@@ -66,8 +76,8 @@
       }
     });
   }
-  function setVolume(v) { const x = Math.max(0, Math.min(1, Number(v))); if (amb) try { amb.gain.gain.setTargetAtTime(x * 0.5, ac().currentTime, 0.15); } catch {} if (athanEl) athanEl.volume = Math.max(0.05, x); }
-  root.MZSound = { athan, stopAthan, ambient, chime, setVolume, playing: () => amb?.kind || "off", athanPlaying: () => !!athanEl };
+  function setVolume(v) { const x = Math.max(0, Math.min(1, Number(v))); vol = x; if (amb) try { amb.gain.gain.setTargetAtTime(ambLevel(), ac().currentTime, 0.15); } catch {} if (athanEl) athanEl.volume = Math.max(0.05, x); }
+  root.MZSound = { athan, stopAthan, ambient, chime, setVolume, duck, playing: () => amb?.kind || "off", athanPlaying: () => !!athanEl };
   // In the offscreen page, take orders from the worker.
   if (root.chrome?.runtime?.onMessage && /sound\.html$/.test(root.location?.pathname || "")) {
     chrome.runtime.onMessage.addListener((msg, _s, reply) => {
@@ -77,6 +87,7 @@
       else if (msg.type === "ambient") { ambient(msg.kind, msg.volume); reply({}); }
       else if (msg.type === "chime") { chime(msg.kind, msg.volume); reply({}); }
       else if (msg.type === "volume") { setVolume(msg.volume); reply({}); }
+      else if (msg.type === "duck") { duck(String(msg.why), !!msg.on); reply({}); }
       else if (msg.type === "status") reply({ ambient: amb?.kind || "off", athan: !!athanEl && !athanEl.paused });
     });
   }

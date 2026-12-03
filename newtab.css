@@ -1179,3 +1179,125 @@ body.zen .pomo-sound, body.zen .pomo-det { display: none; }
 
 body:has(#fsTimer) .music-dock { bottom: 96px; }
 .fs-now b { direction: ltr; unicode-bidi: isolate; align-self: flex-start; text-align: start; }
+
+/* ---------- theme colors, shared by full screen and the timer card ---------- */
+.fs-timer[data-fst="midnight"], #pomo.scened[data-fst="midnight"] { --bg1:#26244a;--bg2:#0b0b14;--ring:#8b7cf6;--fg:#f1ede4;--mut:#a7a2b8;--chip:rgba(255,255,255,.08);--tk:rgba(255,255,255,.13); }
+.fs-timer[data-fst="aurora"], #pomo.scened[data-fst="aurora"] { --bg1:#0f2a44;--bg2:#040912;--ring:#5ef2c2;--fg:#eefcf7;--mut:#9fb8c4;--chip:rgba(255,255,255,.08);--tk:rgba(255,255,255,.13); }
+.fs-timer[data-fst="sunset"], #pomo.scened[data-fst="sunset"] { --bg1:#ff8a5b;--bg2:#24123a;--ring:#ffd166;--fg:#fff6ec;--mut:#f5d3c6;--chip:rgba(255,255,255,.14);--tk:rgba(255,255,255,.22); }
+.fs-timer[data-fst="forest"], #pomo.scened[data-fst="forest"] { --bg1:#1f4a35;--bg2:#06110b;--ring:#a8e66a;--fg:#eef6e6;--mut:#a9c0a6;--chip:rgba(255,255,255,.08);--tk:rgba(255,255,255,.13); }
+.fs-timer[data-fst="ocean"], #pomo.scened[data-fst="ocean"] { --bg1:#123f6b;--bg2:#030c1a;--ring:#4cc9f0;--fg:#eaf6ff;--mut:#9db6c9;--chip:rgba(255,255,255,.08);--tk:rgba(255,255,255,.13); }
+.fs-timer[data-fst="stars"], #pomo.scened[data-fst="stars"] { --bg1:#18204a;--bg2:#02030a;--ring:#f2d98a;--fg:#f6f0de;--mut:#a8a6b8;--chip:rgba(255,255,255,.08);--tk:rgba(255,255,255,.13); }
+.fs-timer[data-fst="paper"], #pomo.scened[data-fst="paper"] { --bg1:#fbf6ea;--bg2:#efe4cc;--ring:#ff5a4e;--fg:#17171c;--mut:#6f6a60;--chip:rgba(0,0,0,.06);--tk:rgba(0,0,0,.14); }
+.fs-timer[data-fst="photo"], #pomo.scened[data-fst="photo"] { --bg1:#222;--bg2:#000;--ring:#ffffff;--fg:#ffffff;--mut:rgba(255,255,255,.75);--chip:rgba(0,0,0,.38);--tk:rgba(255,255,255,.25); }
+.fs-timer[data-mode="break"]:not([data-fst="paper"]):not([data-fst="photo"]), #pomo.scened[data-mode="break"]:not([data-fst="paper"]) { --ring: #3ddc84; }
+.fs-timer[data-fst="photo"] .fs-modes, .fs-timer[data-fst="photo"] .fs-themes, .fs-timer[data-fst="photo"] .fs-lvl, .fs-timer[data-fst="photo"] .fs-c, .fs-timer[data-fst="photo"] .fs-close { backdrop-filter: blur(14px); }
+/* the old css-only decorations make way for the svg scenes */
+.fs-timer .fs-bg { background: none !important; animation: none !important; }
+.fs-timer:not([data-fst="aurora"]) .fs-bg i { display: none; }
+.fs-timer[data-fst="aurora"] .fs-bg i { opacity: .3; }
+
+/* ---------- svg scenes ---------- */
+.fs-scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: hidden; }
+.fs-scene .st { fill: #fff; animation: sc-tw 4s ease-in-out infinite alternate; }
+@keyframes sc-tw { from { opacity: .15; } to { opacity: .95; } }
+.fs-scene .moon { fill: #f6ecd0; }
+.rosette { color: var(--ring); }
+.rosette .rose { fill: none; stroke: currentColor; stroke-width: 1.4; opacity: .16; animation: sc-spin 160s linear infinite; }
+.rosette.ink .rose { opacity: .09; stroke-width: 2; }
+@keyframes sc-spin { to { transform: rotate(360deg); } }
+.fs-scene .dust { fill: #c9bfff; opacity: 0; animation: sc-rise 18s linear infinite; }
+@keyframes sc-rise { 10% { opacity: .7; } 85% { opacity: .5; } to { transform: translate(60px, -980px); opacity: 0; } }
+.fs-scene .aur { mix-blend-mode: screen; }
+.fs-scene .hill { fill: #08131f; } .fs-scene .hill2 { fill: #03080f; }
+.fs-scene .sun { fill: #ffd98a; filter: drop-shadow(0 0 40px #ffb347); }
+.fs-scene .sunglow { animation: sc-breathe 7s ease-in-out infinite alternate; transform-origin: 800px 760px; }
+@keyframes sc-breathe { to { transform: scale(1.08); opacity: .8; } }
+.fs-scene .cloud { fill: #ffe2d2; animation: sc-cloud 120s linear infinite; }
+@keyframes sc-cloud { from { transform: translateX(-300px); } to { transform: translateX(1900px); } }
+.fs-scene .birds { fill: none; stroke: #3a1d3c; stroke-width: 3; stroke-linecap: round; animation: sc-birds 38s linear infinite; }
+@keyframes sc-birds { from { transform: translate(-120px, 330px); } to { transform: translate(1750px, 150px); } }
+.fs-scene .mt1 { fill: #6b3460; opacity: .9; } .fs-scene .mt2 { fill: #2c1638; }
+.fs-scene .mist { fill: #cfe8d5; opacity: .08; animation: sc-mist 30s ease-in-out infinite alternate; }
+@keyframes sc-mist { to { transform: translateX(600px); } }
+.fs-scene .ff { animation: sc-blink 3.2s ease-in-out infinite alternate, sc-float 11s ease-in-out infinite alternate; }
+@keyframes sc-blink { from { opacity: .05; } to { opacity: 1; } }
+@keyframes sc-float { to { transform: translate(40px, -60px); } }
+.fs-scene .refl rect { fill: #fff6d8; opacity: .5; animation: sc-shim 2.4s ease-in-out infinite alternate; }
+@keyframes sc-shim { from { opacity: .1; transform: translateX(-8px); } to { opacity: .6; transform: translateX(8px); } }
+.fs-scene .wv { animation: sc-wave 14s linear infinite; }
+.fs-scene .w1 { fill: rgba(76,201,240,.16); animation-duration: 22s; } .fs-scene .w2 { fill: rgba(31,120,200,.3); animation-duration: 16s; } .fs-scene .w3 { fill: #04162c; animation-duration: 12s; }
+@keyframes sc-wave { to { transform: translateX(-1540px); } }
+.fs-scene .w2 { animation-name: sc-wave2; } @keyframes sc-wave2 { to { transform: translateX(-1500px); } }
+.fs-scene .w3 { animation-name: sc-wave3; } @keyframes sc-wave3 { to { transform: translateX(-1520px); } }
+.fs-scene .shoot { opacity: 0; animation: sc-shoot 9s ease-in infinite; }
+.fs-scene .shoot.s2 { animation-delay: 4.6s; animation-duration: 13s; }
+@keyframes sc-shoot { 0% { transform: translate(250px, 80px) rotate(24deg); opacity: 0; } 2% { opacity: 1; } 9% { transform: translate(800px, 330px) rotate(24deg); opacity: 0; } 100% { opacity: 0; transform: translate(800px, 330px) rotate(24deg); } }
+.fs-scene .mosque { fill: #141a40; }
+.fs-scene .mosque .cres { fill: #f2d98a; }
+.fs-scene .win path { fill: #ffcf73; opacity: .75; animation: sc-win 5s ease-in-out infinite alternate; }
+@keyframes sc-win { to { opacity: .4; } }
+.fs-scene .tile { color: #8a6d3b; opacity: .12; }
+.fs-photo { position: absolute; inset: -3%; background: center / cover no-repeat; animation: sc-kb 40s ease-in-out infinite alternate; }
+@keyframes sc-kb { to { transform: scale(1.08) translate(-1.5%, -1%); } }
+.fs-shade { position: absolute; inset: 0; background: radial-gradient(70% 60% at 50% 45%, rgba(0,0,0,.25), rgba(0,0,0,.6)); }
+.fst-photo { display: grid; place-items: center; background: linear-gradient(135deg, #444, #999); color: #fff; }
+.fst svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.fst-edit { display: grid; place-items: center; background: var(--chip); color: var(--fg); border: 0; }
+@media (prefers-reduced-motion: reduce) { .fs-scene *, .fs-photo, .pomo-scene * { animation: none !important; } }
+
+/* ---------- timer card: themed scene, bigger ---------- */
+#pomo.scened { background: radial-gradient(130% 100% at 50% 0%, var(--bg1), var(--bg2) 78%); color: var(--fg); min-height: 330px; gap: 14px; }
+.pomo-scene { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; z-index: -2; pointer-events: none; }
+#pomo.scened::before { opacity: .5; }
+#pomo.scened[data-amb="off"]::before { display: none; }
+#pomo.scened .pomo-det { color: var(--mut); font-size: 13px; }
+#pomo.scened .card-head .icon-btn, #pomo.scened .card-head .pill { background: var(--chip); color: var(--fg); border-color: color-mix(in srgb, var(--fg) 22%, transparent); box-shadow: none; backdrop-filter: blur(8px); }
+#pomo.scened .card-head .icon-btn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; width: 17px; height: 17px; }
+#pomo.scened .seg { background: var(--chip); border-color: color-mix(in srgb, var(--fg) 22%, transparent); backdrop-filter: blur(8px); }
+#pomo.scened .seg button { color: var(--mut); }
+#pomo.scened .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg2); }
+#pomo.scened .ring, #pomo.scened .ring svg { width: 190px; height: 190px; }
+#pomo.scened .ring .track { stroke: var(--chip); }
+#pomo.scened .ring .bar { stroke: var(--ring); filter: drop-shadow(0 0 10px color-mix(in srgb, var(--ring) 55%, transparent)); }
+#pomo.scened .ring::after { inset: 24px; background: color-mix(in srgb, var(--bg2) 45%, transparent); border: 1.5px solid color-mix(in srgb, var(--fg) 25%, transparent); backdrop-filter: blur(6px); }
+#pomo.scened .ring .time { color: var(--fg); font-size: 42px; }
+#pomo.scened .ring .lbl { color: var(--mut); }
+#pomo.scened .vol { background: var(--chip); border-color: transparent; color: var(--fg); backdrop-filter: blur(8px); }
+#pomo.scened .snd-vol { accent-color: var(--ring); }
+#pomo.scened .pomo-sound .icon-btn { background: var(--chip); border-color: transparent; color: var(--fg); box-shadow: none; }
+#pomo.scened .pomo-sound .icon-btn[aria-pressed="true"] { background: var(--fg); color: var(--bg2); }
+#pomo.scened .pomo-lvl, #pomo.scened .pomo-lens { background: var(--chip); color: var(--fg); border-color: transparent; backdrop-filter: blur(8px); }
+#pomo.scened .pomo-lvl * { color: inherit; }
+body:has(#fsTimer) .music-dock { bottom: 96px; }
+
+/* ---------- the edge tab, bigger ---------- */
+.island-mini, :root[dir="rtl"] .island-mini { height: 62px; padding: 0 16px 0 10px; gap: 12px; }
+.side-drawer.left .island-mini { padding: 0 10px 0 16px; }
+.im-ring, .im-ring svg:first-child { width: 42px; height: 42px; }
+.im-ic { inset: 11px; width: 20px; height: 20px; }
+.im-txt { max-width: 120px; }
+.im-txt b { font-size: 19px; }
+.im-txt small { font-size: 12px; }
+.side-drawer.idle:not(.open):hover .im-txt, .side-drawer.idle:not(.open) .island-mini:focus-visible .im-txt { max-width: 120px; }
+.side-drawer.idle:not(.open) .island-mini { padding-inline: 10px; }
+.side-drawer.idle:not(.open):hover .island-mini { padding-inline: 10px 16px; }
+.fs-scene { stroke: none; }
+.fs-scene .shoot { stroke: url(#shoot); }
+.fs-scene pattern path, .fs-scene pattern circle { stroke: currentColor; }
+.fs-det { white-space: nowrap; font-size: clamp(11px, 1.6vh, 15px); }
+#pomo.scened .pomo-side .icon-btn, #pomo.scened .chime-btn, #pomo.scened .mini-select { background: var(--chip); color: var(--fg); border-color: color-mix(in srgb, var(--fg) 22%, transparent); box-shadow: none; backdrop-filter: blur(8px); }
+#pomo.scened .pomo-side .icon-btn svg { stroke: currentColor; }
+#pomo.scened .bigplay { background: var(--fg); color: var(--bg2); border-color: transparent; box-shadow: 0 8px 24px color-mix(in srgb, var(--ring) 40%, transparent); }
+#pomo.scened #pomoTask { background: var(--chip); color: var(--fg); border-color: color-mix(in srgb, var(--fg) 22%, transparent); backdrop-filter: blur(8px); }
+#pomo.scened #pomoTask::placeholder { color: var(--mut); }
+#pomo.scened .cycles i { border-color: var(--mut); background: transparent; }
+#pomo.scened .cycles i.on { background: var(--ring); border-color: var(--ring); }
+#pomo.scened .mini-select option { color: #111; }
+#pomo.scened .pomo-lens button { color: var(--mut); }
+#pomo.scened .pomo-lens button[aria-pressed="true"] { background: var(--fg); color: var(--bg2); }
+#pomo.scened .pomo-lens { background: transparent; border: 0; }
+#pomo.scened .pomo-lens button { background: var(--chip); border-color: color-mix(in srgb, var(--fg) 22%, transparent); box-shadow: none; backdrop-filter: blur(8px); }
+#pomo.scened select.mini-select, #pomo.scened .pomo-side .mini-select { background-color: var(--chip); color: var(--fg); border-color: color-mix(in srgb, var(--fg) 22%, transparent); }
+.side-drawer.open { width: min(400px, calc(100vw - 32px)); }
+.side-drawer .pomo .ring, .side-drawer .pomo .ring svg { width: 230px; height: 230px; }
+.side-drawer .pomo .ring .time { font-size: 50px; }

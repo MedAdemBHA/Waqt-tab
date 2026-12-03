@@ -403,6 +403,7 @@ function playAyah() {
   a.volume = Number(S().sound.volume) || 0.8;
   const live = fn => () => { if (!a._dead) fn(); };
   a.addEventListener("play", live(renderPlayer)); a.addEventListener("pause", live(renderPlayer));
+  a.addEventListener("play", () => audioFocus("quran", true)); for (const ev of ["pause", "ended", "error"]) a.addEventListener(ev, () => audioFocus("quran", false));
   a.addEventListener("timeupdate", live(updateProgress));
   a.addEventListener("ended", live(async () => { if (player.loop) { await loadVerse(player.n + 1); playAyah(); } else renderPlayer(); }));
   a.addEventListener("error", live(() => { toast(T("audio_failed")); stopAudio(); renderPlayer(); }));
@@ -555,6 +556,7 @@ function renderMusic() {
   const d = $("#musicDock"); if (!d) return;
   const src = spotifyEmbed(S().music?.url);
   d.classList.toggle("left", S().timerSide !== "left"); d.classList.toggle("right", S().timerSide === "left");
+  spot.talks = false; spot.playing = false;
   d.innerHTML = `<header><span class="md-title">${SVG_MUSIC}<b>Spotify</b></span><span class="row" style="gap:4px">
       ${src && !musicEditing ? `<button class="icon-btn small" data-act="music-edit" title="${esc(T("edit"))}" aria-label="${esc(T("edit"))}">${ICON.edit}</button>` : ""}
       <button class="icon-btn small" data-act="music-min" title="${esc(T("minimize"))}" aria-label="${esc(T("minimize"))}">−</button>
@@ -571,6 +573,120 @@ function musicDock(open) {
   if (!spotifyEmbed(S().music?.url)) setTimeout(() => $("#musicUrl")?.focus(), 30);
 }
 
+
+// ---------- animated scenes (full screen and the timer card) ----------
+let fsPhoto = null; // the person's own photo for the "photo" theme, kept in local storage
+const SVG_IMG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-5 4 4 2.5-2.5L20 17"/></svg>';
+const SVG_PALETTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.9 1.8-1.8 0-1.3-1.1-1.6-1.1-2.7 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/></svg>';
+function fsScene(th) {
+  let seed = 7;
+  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, f = n => n.toFixed(1);
+  const svg = (body, cls = "", vb = "0 0 1600 900", par = "xMidYMax slice") => `<svg class="fs-scene ${cls}" viewBox="${vb}" preserveAspectRatio="${par}" aria-hidden="true">${body}</svg>`;
+  const stars = (n, h) => Array.from({ length: n }, () => `<circle class="st" cx="${f(r() * 1600)}" cy="${f(r() * h)}" r="${f(.5 + r() * 1.5)}" style="animation-delay:-${f(r() * 6)}s;animation-duration:${f(2.5 + r() * 4)}s"/>`).join("");
+  const wave = (y, a, len) => { let d = `M0 ${y}`; for (let x = 0; x < 3400; x += len) d += ` q${len / 4} ${-a} ${len / 2} 0 t${len / 2} 0`; return d + " V900 H0Z"; };
+  const pines = (base, h, n, color) => {
+    let d = "";
+    for (let i = 0; i < n; i++) {
+      const x = (i + r() * .7) * (1700 / n) - 60, hh = h * (.55 + r() * .6), w = hh * .42;
+      for (let k = 0; k < 3; k++) { const top = base - hh + k * hh * .24, bot = top + hh * .46, half = w * (.28 + k * .12); d += `M${f(x - half)} ${f(bot)}L${f(x)} ${f(top)}L${f(x + half)} ${f(bot)}Z`; }
+      d += `M${f(x - 4)} ${base}V${f(base - hh * .2)}H${f(x + 4)}V${base}Z`;
+    }
+    return `<path d="${d}M-10 ${base - 2}H1610V900H-10Z" fill="${color}"/>`;
+  };
+  const rosette = cls => { const st = R => { const p = []; for (let k = 0; k < 8; k++) { const a = (k * 3 % 8) * Math.PI / 4; p.push(`${f(R * Math.sin(a))} ${f(-R * Math.cos(a))}`); } return `M${p.join("L")}Z`; };
+    return svg(`<g class="rose"><path d="${st(470)}"/><path d="${st(390)}" transform="rotate(22.5)"/><circle r="330"/><path d="${st(300)}"/><circle r="250"/><path d="${st(220)}" transform="rotate(22.5)"/></g>`, "rosette " + cls, "-500 -500 1000 1000", "xMidYMid meet"); };
+  const moon = (x, y, rr, glow) => `<circle cx="${x}" cy="${y}" r="${rr * 3.2}" fill="url(#mglow)" opacity="${glow}"/><path class="moon" d="M${x} ${y - rr}a${rr} ${rr} 0 1 0 ${rr * .9} ${rr * 1.55}a${rr * .78} ${rr * .78} 0 1 1 -${rr * .9} -${rr * 1.55}z"/>`;
+  const defs = `<defs><radialGradient id="mglow"><stop offset="0" stop-color="#fff6d8" stop-opacity=".5"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="sun"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#ffc86b" stop-opacity=".8"/><stop offset="1" stop-color="#ff8a5b" stop-opacity="0"/></radialGradient>
+    <radialGradient id="ffg"><stop offset="0" stop-color="#f4ff9a"/><stop offset=".35" stop-color="#d4f55e" stop-opacity=".6"/><stop offset="1" stop-color="#d4f55e" stop-opacity="0"/></radialGradient>
+    <linearGradient id="aur1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2ee6a6" stop-opacity="0"/><stop offset=".45" stop-color="#2ee6a6" stop-opacity=".55"/><stop offset="1" stop-color="#2ee6a6" stop-opacity="0"/></linearGradient>
+    <linearGradient id="aur2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b6cff" stop-opacity="0"/><stop offset=".5" stop-color="#8b6cff" stop-opacity=".5"/><stop offset="1" stop-color="#8b6cff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="aur3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1fb5ff" stop-opacity="0"/><stop offset=".5" stop-color="#1fb5ff" stop-opacity=".45"/><stop offset="1" stop-color="#1fb5ff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="shoot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>`;
+  const mosque = `<g class="mosque" transform="translate(800 900) scale(.82)">
+      <path d="M-180 0V-120H180V0Z M-120 -120Q-122 -232 0 -266Q122 -232 120 -120Z M-3 -300h6v38h-6z M-240 0V-84H-150V0Z M150 0V-84H240V0Z M-240 -84Q-238 -136 -195 -146Q-152 -136 -150 -84Z M150 -84Q152 -136 195 -146Q238 -136 240 -84Z
+        M-300 0V-310H-268V0Z M268 0V-310H300V0Z M-308 -236H-260V-224H-308Z M260 -236H308V-224H260Z M-300 -310L-284 -372L-268 -310Z M268 -310L284 -372L300 -310Z
+        M-620 0V-60Q-560 -110 -500 -60V0Z M500 0V-60Q560 -110 620 -60V0Z M-900 0V-30H-640V0Z M640 0V-30H900V0Z"/>
+      <path class="cres" d="M0 -318a11 11 0 1 0 9 17a8.5 8.5 0 1 1 -9 -17z"/>
+      <g class="win">${[-96, -48, 0, 48, 96].map((x, i) => `<path d="M${x - 8} -30V-70Q${x} -84 ${x + 8} -70V-30Z" style="animation-delay:-${i * .7}s"/>`).join("")}<path d="M-292 -270h16v24h-16z M276 -270h16v24h-16z"/></g></g>`;
+  const cloud = (x, y, s, dur, delay, op) => `<g class="cloud" style="animation-duration:${dur}s;animation-delay:-${delay}s;opacity:${op}"><g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="0" rx="90" ry="26"/><ellipse cx="-38" cy="-14" rx="44" ry="30"/><ellipse cx="26" cy="-22" rx="52" ry="38"/></g></g>`;
+  const bird = (x, y, d) => `<path transform="translate(${x} ${y})" d="M0 0q9 -9 18 0q9 -9 18 0"><animate attributeName="d" dur=".9s" begin="-${d}s" repeatCount="indefinite" values="M0 0q9 -9 18 0q9 -9 18 0;M0 0q9 7 18 0q9 7 18 0;M0 0q9 -9 18 0q9 -9 18 0"/></path>`;
+  switch (th) {
+    case "midnight": return rosette("") + svg(defs + stars(50, 600) + Array.from({ length: 34 }, () => `<circle class="dust" cx="${f(r() * 1600)}" cy="${f(900 + r() * 60)}" r="${f(1 + r() * 2.4)}" style="animation-delay:-${f(r() * 16)}s;animation-duration:${f(12 + r() * 12)}s"/>`).join(""));
+    case "aurora": return svg(defs + stars(90, 520) + `<g class="aur">
+        <path fill="url(#aur1)"><animate attributeName="d" dur="14s" repeatCount="indefinite" values="M-100 120 C300 40 600 260 900 120 S1400 160 1700 60 L1700 520 C1300 600 1000 420 700 560 S200 470 -100 560Z;M-100 180 C300 260 650 60 950 200 S1350 60 1700 160 L1700 560 C1300 460 1000 640 650 480 S250 600 -100 500Z;M-100 120 C300 40 600 260 900 120 S1400 160 1700 60 L1700 520 C1300 600 1000 420 700 560 S200 470 -100 560Z"/></path>
+        <path fill="url(#aur2)"><animate attributeName="d" dur="19s" repeatCount="indefinite" values="M-100 60 C400 200 700 0 1000 140 S1500 40 1700 120 L1700 420 C1200 520 900 340 600 470 S150 380 -100 460Z;M-100 140 C350 20 750 220 1050 60 S1450 200 1700 80 L1700 470 C1250 380 950 560 600 420 S200 520 -100 420Z;M-100 60 C400 200 700 0 1000 140 S1500 40 1700 120 L1700 420 C1200 520 900 340 600 470 S150 380 -100 460Z"/></path>
+        <path fill="url(#aur3)"><animate attributeName="d" dur="23s" repeatCount="indefinite" values="M-100 240 C250 160 650 330 1000 230 S1450 300 1700 220 L1700 640 C1300 700 950 560 600 680 S200 600 -100 680Z;M-100 300 C300 360 600 180 1000 300 S1400 180 1700 280 L1700 680 C1250 600 950 740 600 620 S250 720 -100 620Z;M-100 240 C250 160 650 330 1000 230 S1450 300 1700 220 L1700 640 C1300 700 950 560 600 680 S200 600 -100 680Z"/></path></g>
+        <path class="hill" d="M0 780 L160 700 L300 750 L470 660 L640 740 L800 690 L980 760 L1150 670 L1330 740 L1480 690 L1600 730 V900 H0Z"/><path class="hill2" d="M0 830 Q300 780 600 820 T1200 810 T1600 800 V900H0Z"/>`);
+    case "sunset": return svg(defs + `<circle cx="800" cy="760" r="520" fill="url(#sun)" class="sunglow"/><circle cx="800" cy="760" r="140" class="sun"/>
+        ${cloud(0, 260, 1.3, 120, 10, .55)}${cloud(0, 180, .9, 90, 60, .4)}${cloud(0, 360, 1.7, 150, 100, .35)}
+        <g class="birds">${bird(0, 0, 0)}${bird(40, -22, .3)}${bird(70, 14, .6)}${bird(-36, 20, .45)}</g>
+        <path class="mt1" d="M0 740 L180 630 L330 700 L520 580 L700 690 L860 610 L1040 700 L1220 590 L1400 690 L1600 620 V900 H0Z"/>
+        <path class="mt2" d="M0 810 Q200 730 420 790 T860 780 T1300 790 T1600 770 V900H0Z"/>`);
+    case "forest": return svg(defs + stars(40, 380) + moon(1240, 170, 46, .9) + pines(700, 300, 22, "#1a3a28") + `<ellipse class="mist" cx="500" cy="700" rx="700" ry="60"/>` + pines(790, 280, 16, "#10261a") + pines(880, 300, 11, "#07140d")
+        + Array.from({ length: 26 }, () => `<circle class="ff" cx="${f(r() * 1600)}" cy="${f(560 + r() * 300)}" r="${f(7 + r() * 6)}" fill="url(#ffg)" style="animation-delay:-${f(r() * 8)}s,-${f(r() * 12)}s"/>`).join(""));
+    case "ocean": return svg(defs + stars(70, 420) + moon(1180, 170, 50, 1) + `<g class="refl">${Array.from({ length: 9 }, (_, i) => `<rect x="${f(1160 - i * 4 - r() * 20)}" y="${560 + i * 30}" width="${f(40 + i * 10 + r() * 30)}" height="3" rx="1.5" style="animation-delay:-${f(r() * 3)}s"/>`).join("")}</g>
+        <path class="wv w1" d="${wave(560, 18, 220)}"/><path class="wv w2" d="${wave(660, 24, 300)}"/><path class="wv w3" d="${wave(770, 30, 380)}"/>`);
+    case "stars": return svg(defs + stars(170, 760) + moon(1260, 160, 52, 1) + `<line class="shoot" x1="0" y1="0" x2="160" y2="0" stroke="url(#shoot)" stroke-width="2.5" stroke-linecap="round"/><line class="shoot s2" x1="0" y1="0" x2="120" y2="0" stroke="url(#shoot)" stroke-width="2" stroke-linecap="round"/>` + mosque);
+    case "paper": return rosette("ink") + svg(`<defs><pattern id="tile" width="90" height="90" patternUnits="userSpaceOnUse"><path d="M45 8L56 34L82 45L56 56L45 82L34 56L8 45L34 34Z" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="45" cy="45" r="6" fill="none" stroke="currentColor"/></pattern></defs><rect class="tile" width="1600" height="900" fill="url(#tile)"/>`);
+    case "photo": return (fsPhoto ? `<div class="fs-photo" style="background-image:url(&quot;${fsPhoto}&quot;)"></div>` : "") + '<div class="fs-shade"></div>';
+  }
+  return "";
+}
+function pickPhoto() {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+  inp.onchange = async () => {
+    const file = inp.files?.[0]; if (!file) return;
+    try {
+      const bmp = await createImageBitmap(file), k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      fsPhoto = c.toDataURL("image/jpeg", 0.85); await store.set({ fsPhoto });
+      S().fsTheme = "photo"; save(); renderFs(); renderPomo();
+    } catch { toast(T("photo_bad")); }
+  };
+  inp.click();
+}
+function loadPhoto() { if (fsPhoto !== null) return; fsPhoto = ""; store.get(["fsPhoto"]).then(o => { const v = String(o.fsPhoto || ""); fsPhoto = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) ? v : ""; renderFs(); renderPomo(); }); }
+
+// ---------- one sound at a time: the athan and the Quran come before music ----------
+const spot = { talks: false, playing: false, held: false, blanked: "" };
+const spotFrame = () => $("#musicDock iframe");
+function spotCmd(command) { try { spotFrame()?.contentWindow?.postMessage({ command }, "https://open.spotify.com"); } catch {} }
+function quietMusic() {
+  const fr = spotFrame(); if (!fr || spot.held) return;
+  if (spot.talks) { if (spot.playing) { spot.held = true; spotCmd("pause"); } return; }
+  // The player hasn't said whether it's playing: unload it so nothing plays on top, and put it back afterwards.
+  spot.held = true; spot.blanked = fr.src; fr.src = "about:blank";
+}
+function resumeMusic() {
+  if (!spot.held) return; spot.held = false; const fr = spotFrame();
+  if (spot.blanked) { if (fr) fr.src = spot.blanked; spot.blanked = ""; } else spotCmd("resume");
+}
+window.addEventListener("message", e => {
+  const fr = spotFrame(); if (e.origin !== "https://open.spotify.com" || !fr || e.source !== fr.contentWindow) return;
+  let d = e.data; if (typeof d === "string") try { d = JSON.parse(d); } catch { d = {}; }
+  spot.talks = true;
+  if (d?.type === "playback_update" && d.payload) {
+    const now = !d.payload.isPaused;
+    if (now && !spot.playing) { spot.held = false; if (player.audio && !player.audio.paused) player.audio.pause(); } // you pressed play on the music
+    spot.playing = now;
+  }
+});
+const focusOn = new Set(); let focusT;
+function audioFocus(why, on) {
+  if (on) {
+    focusOn.add(why); clearTimeout(focusT); quietMusic();
+    if (why === "athan" && player.audio && !player.audio.paused) player.audio.pause();
+    if (why === "quran") { if (EXT) send({ type: "sound-duck", on: true }); else globalThis.MZSound?.duck?.("quran", true); }
+  } else {
+    if (!focusOn.delete(why)) return;
+    if (why === "quran") { if (EXT) send({ type: "sound-duck", on: false }); else globalThis.MZSound?.duck?.("quran", false); }
+    clearTimeout(focusT); focusT = setTimeout(() => { if (!focusOn.size) resumeMusic(); }, 1500);
+  }
+}
+addEventListener("mz-athan", e => audioFocus("athan", !!e.detail));
+if (EXT) chrome.runtime.onMessage.addListener(msg => { if (msg?.target === "page" && msg.type === "athan-state") audioFocus("athan", !!msg.on); });
+
 // ---------- full-screen timer ----------
 const FS_R = 140, FS_C = 2 * Math.PI * FS_R;
 function fsTimer(open) {
@@ -582,7 +698,8 @@ function fsTimer(open) {
   document.documentElement.requestFullscreen?.().catch(() => {}); // a real full screen when the browser allows it; otherwise it still fills the tab
   el.tabIndex = -1; el.focus({ preventScroll: true });
 }
-const FS_THEMES = ["midnight", "aurora", "sunset", "forest", "ocean", "stars", "paper"];
+const FS_THEMES = ["midnight", "aurora", "sunset", "forest", "ocean", "stars", "paper", "photo"];
+const fsTheme = () => (FS_THEMES.includes(S().fsTheme) ? S().fsTheme : "midnight");
 function renderFs() {
   const el = $("#fsTimer"); if (!el) return;
   const running = pomo.status === "running", paused = pomo.status === "paused", today = stats[mzDayKey()] || { focusMin: 0, sessions: 0 };
@@ -590,12 +707,17 @@ function renderFs() {
   const every = Number(S().longEvery) || 4, filled = pomo.cycle % every, lv = lvlOf(today.focusMin);
   el.dataset.mode = pomo.mode === "focus" ? "focus" : "break"; el.dataset.fst = th; el.dataset.amb = S().sound.ambient || "off"; el.classList.toggle("running", running);
   const ticks = Array.from({ length: 60 }, (_, i) => { const a = (i * 6 + 90) * Math.PI / 180, r1 = i % 5 ? 151 : 147, r2 = 157; return `<line class="tk" data-i="${i}" x1="${160 + r1 * Math.sin(a)}" y1="${160 - r1 * Math.cos(a)}" x2="${160 + r2 * Math.sin(a)}" y2="${160 - r2 * Math.cos(a)}"/>`; }).join("");
-  el.innerHTML = `
-    <div class="fs-bg" aria-hidden="true"><i></i><i></i><i></i></div><div class="fs-amb" aria-hidden="true"></div>
+  if (th === "photo") loadPhoto();
+  // The scene stays put across re-renders so its animations don't restart on every click.
+  const key = th === "photo" ? "photo" + (fsPhoto || "").length : th;
+  const old = el.querySelector(":scope > .fs-bg");
+  if (!old || old.dataset.k !== key) { old?.remove(); el.insertAdjacentHTML("afterbegin", `<div class="fs-bg" data-k="${esc(key)}" aria-hidden="true"><i></i><i></i><i></i>${fsScene(th)}</div>`); }
+  [...el.children].forEach(c => { if (!c.classList.contains("fs-bg")) c.remove(); });
+  el.insertAdjacentHTML("beforeend", `<div class="fs-amb" aria-hidden="true"></div>
     <header class="fs-top">
       <div class="fs-now"><b id="fsClock"></b><span id="fsNext"></span></div>
       <div class="fs-modes" role="group" aria-label="${esc(T("timer_mode"))}">${[["focus", T("focus")], ["short", T("brk")], ["long", T("long")]].map(([m, l]) => `<button data-act="pomo-mode" data-mode="${m}" aria-pressed="${pomo.mode === m}">${esc(l)}</button>`).join("")}</div>
-      <div class="fs-tools"><div class="fs-themes" role="group" aria-label="${esc(T("fs_theme"))}">${FS_THEMES.map(t => `<button class="fst fst-${t}" data-act="fs-theme" data-t="${t}" aria-pressed="${t === th}" title="${esc(T("fst_" + t))}" aria-label="${esc(T("fst_" + t))}"></button>`).join("")}</div>
+      <div class="fs-tools"><div class="fs-themes" role="group" aria-label="${esc(T("fs_theme"))}">${FS_THEMES.map(t => `<button class="fst fst-${t}" data-act="fs-theme" data-t="${t}" aria-pressed="${t === th}" title="${esc(T("fst_" + t))}" aria-label="${esc(T("fst_" + t))}">${t === "photo" ? SVG_IMG : ""}</button>`).join("")}${th === "photo" ? `<button class="fst fst-edit" data-act="fs-photo" title="${esc(T("photo_change"))}" aria-label="${esc(T("photo_change"))}">${SVG_IMG}</button>` : ""}</div>
         <button class="fs-close" data-act="fs-close" aria-label="${esc(T("close"))}" title="${esc(T("close"))} (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     </header>
     <div class="fs-stage">
@@ -612,7 +734,7 @@ function renderFs() {
     <footer class="fs-bottom">
       <div class="fs-lvl">${mascot(lv)}<div><b>${esc(T("lvl_" + lv))}</b><span>🍅 ${esc(hm(today.focusMin))} · ${esc(T("fs_sessions", { n: digits(today.sessions || 0) }))}</span></div></div>
       <div class="fs-sound"><select class="mini-select fs-amb-pick" data-amb-pick="1" aria-label="${esc(T("focus_sound"))}">${["off", "rain", "waves", "brown"].map(v => `<option value="${v}" ${S().sound.ambient === v ? "selected" : ""}>${esc(T("snd_" + v))}</option>`).join("")}</select>${soundRow("fsVol")}</div>
-    </footer>`;
+    </footer>`);
   updateFs();
 }
 function updateFs() {
@@ -620,7 +742,7 @@ function updateFs() {
   const left = pomoLeft(), total = minutesFor(pomo.mode) * 60000, now = new Date(), sec = Math.ceil(left / 1000) % 60;
   const t = $("#fsTime"); if (t) t.textContent = digits(mmss(left));
   const b = $("#fsBar"); if (b) b.style.strokeDashoffset = String(FS_C * (left / total));
-  const g = $("#fsSec"); if (g) g.setAttribute("transform", `rotate(${(left / total) * 360} 160 160)`);
+  const g = $("#fsSec"); if (g) g.setAttribute("transform", `rotate(${(1 - left / total) * 360} 160 160)`);
   $$("#fsTimer .tk").forEach(l => l.classList.toggle("on", Number(l.dataset.i) < (sec || (left > 0 ? 60 : 0))));
   const c = $("#fsClock"); if (c) c.textContent = fmt(now);
   const np = nextPrayer(now), n = $("#fsNext"); if (n && np) n.textContent = T("fs_next", { p: pName(np.key), t: fmt(np.at), r: countText(np.at - now) });
@@ -668,11 +790,15 @@ function renderPomo() {
   const every = Number(s.longEvery) || 4, filled = pomo.cycle % every;
   const running = pomo.status === "running", paused = pomo.status === "paused";
   const label = { focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode];
-  $("#pomo").innerHTML = `
+  const pc0 = $("#pomo"), th = fsTheme(), inDrawer = !!pc0.closest(".side-drawer");
+  if (th === "photo") loadPhoto();
+  pc0.dataset.fst = th; pc0.classList.toggle("scened", !inDrawer);
+  pc0.innerHTML = `
+    ${inDrawer ? "" : `<div class="pomo-scene" aria-hidden="true">${fsScene(th)}</div>`}
     ${running ? `<span class="sticker s-yellow tilt corner">${esc(pomo.mode === "focus" ? T("focus") : T("brk"))}</span>` : ""}
     <div class="card-head">
       <div class="seg" role="group" aria-label="${esc(T("timer_mode"))}">${[["focus", T("focus")], ["short", T("brk")], ["long", T("long")]].map(([m, l]) => `<button data-act="pomo-mode" data-mode="${m}" aria-pressed="${pomo.mode === m}">${esc(l)}</button>`).join("")}</div>
-      <span class="row" style="gap:6px"><span class="pill" title="${esc(T("focus_today"))}">🍅 ${hm(today.focusMin)}</span><button class="icon-btn small fs-btn" data-act="fs-open" aria-label="${esc(T("fs_open"))}" title="${esc(T("fs_open"))} (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></span>
+      <span class="row" style="gap:6px"><span class="pill" title="${esc(T("focus_today"))}">🍅 ${hm(today.focusMin)}</span>${inDrawer ? "" : `<button class="icon-btn small" data-act="pomo-theme" aria-label="${esc(T("fs_theme"))}: ${esc(T("fst_" + th))}" title="${esc(T("fs_theme"))}: ${esc(T("fst_" + th))}">${SVG_PALETTE}</button>`}<button class="icon-btn small fs-btn" data-act="fs-open" aria-label="${esc(T("fs_open"))}" title="${esc(T("fs_open"))} (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></span>
     </div>
     <p class="pomo-det">${esc(pomoDetails())}</p>
     <div class="pomo-body">
@@ -1355,7 +1481,9 @@ const A = {
   },
   "athan-stop": () => { MZSound?.stopAthan(); if (EXT) send({ type: "athan-stop" }); },
   "pomo-start": () => send({ type: "pomo-start", task: $("#pomoTask")?.value || "" }),
-  "fs-theme": el => { S().fsTheme = el.dataset.t; save(); renderFs(); },
+  "fs-theme": el => { if (el.dataset.t === "photo" && !fsPhoto) { loadPhoto(); setTimeout(() => { if (!fsPhoto) pickPhoto(); else { S().fsTheme = "photo"; save(); renderFs(); renderPomo(); } }, 80); return; } S().fsTheme = el.dataset.t; save(); renderFs(); renderPomo(); },
+  "fs-photo": () => pickPhoto(),
+  "pomo-theme": () => { const list = FS_THEMES.filter(t => t !== "photo" || fsPhoto), i = list.indexOf(fsTheme()); S().fsTheme = list[(i + 1) % list.length]; save(); renderPomo(); },
   "tick-toggle": () => { S().sound.tick = !S().sound.tick; save(); if (S().sound.tick) tickSound(1000); renderPomo(); renderFs(); },
   "music-toggle": () => { const d = $("#musicDock"); if (d && !d.classList.contains("min")) d.classList.add("min"); else musicDock(true); },
   "music-min": () => $("#musicDock")?.classList.toggle("min"),

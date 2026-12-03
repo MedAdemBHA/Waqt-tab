@@ -352,3 +352,7 @@ Object.assign(MZ_I18N.fr, { pd_ends: "Fin à {t}", pd_session: "Session {n} sur 
 Object.assign(MZ_I18N.ar, { pd_ends: "ينتهي {t}", pd_session: "الجلسة {n} من {m}", pd_then: "ثم {k} {m} د", tick: "صوت التكتكة", volume: "مستوى الصوت", music: "الموسيقى", minimize: "تصغير",
   music_ph: "الصق رابط قائمة تشغيل Spotify", music_hint: "سجّل الدخول إلى Spotify في هذا المتصفح لسماع الأغاني كاملة؛ وإلا فسيعرض Spotify مقاطع من ٣٠ ثانية.", music_bad: "هذا لا يبدو رابط Spotify",
   fs_theme: "السمة", fs_next: "{p} الساعة {t} · بعد {r}", fst_midnight: "منتصف الليل", fst_aurora: "الشفق", fst_sunset: "الغروب", fst_forest: "الغابة", fst_ocean: "المحيط", fst_stars: "ليلة مرصّعة", fst_paper: "ورق" });
+
+Object.assign(MZ_I18N.en, { fst_photo: "Your photo", photo_change: "Change photo", photo_bad: "That image couldn't be opened" });
+Object.assign(MZ_I18N.fr, { fst_photo: "Votre photo", photo_change: "Changer la photo", photo_bad: "Impossible d'ouvrir cette image" });
+Object.assign(MZ_I18N.ar, { fst_photo: "صورتك", photo_change: "تغيير الصورة", photo_bad: "تعذّر فتح هذه الصورة" });
