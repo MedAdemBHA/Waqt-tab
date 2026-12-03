@@ -13,7 +13,16 @@ const minutesFor = (mode, s) => Number(mode === "focus" ? s.focus : mode === "sh
 // ---------- notifications ----------
 // Each has its own retro icon (icons/n-*.png), the Arabic name, a short line and real actions.
 // Alerts use the system's own notification sound; prayer time plays the athan instead.
-const notify = (id, o) => chrome.notifications.create(`${id}|${Date.now()}`, { type: "basic", priority: 2, iconUrl: "icons/icon128.png", ...o }).catch(() => {});
+// If a notification fails (for example a bad icon), try again plainly so it still shows.
+const notify = async (id, o) => {
+  const nid = `${id}|${Date.now()}`, base = { type: "basic", priority: 2, iconUrl: "icons/icon128.png", ...o };
+  try { return await chrome.notifications.create(nid, base); }
+  catch (e) {
+    console.warn("Waqt notification:", e?.message);
+    const { buttons, requireInteraction, ...plain } = base;
+    try { return await chrome.notifications.create(nid, { ...plain, iconUrl: "icons/icon128.png" }); } catch (e2) { console.warn("Waqt notification (plain):", e2?.message); }
+  }
+};
 
 // ---------- sound: athan + focus noise (offscreen page, since a worker can't play audio) ----------
 let offscreenReady = null;
@@ -24,9 +33,18 @@ async function ensureOffscreen() {
     .catch(() => {}).finally(() => { offscreenReady = null; });
   await offscreenReady; return true;
 }
-const toSound = msg => ensureOffscreen().then(ok => ok && chrome.runtime.sendMessage({ target: "offscreen", ...msg })).catch(() => {});
+// The sound page may still be loading right after it's created: retry until it answers.
+async function toSound(msg) {
+  if (!(await ensureOffscreen())) return null;
+  for (let i = 0; i < 8; i++) {
+    try { const r = await chrome.runtime.sendMessage({ target: "offscreen", ...msg }); if (r) return r; } catch {}
+    await new Promise(r => setTimeout(r, 150 * (i + 1)));
+  }
+  return null;
+}
 const playAthan = s => toSound({ type: "athan", url: mzAthanUrl(s.athan.voice), volume: s.sound.volume });
-const stopAthan = () => chrome.offscreen?.hasDocument?.().then(has => has && toSound({ type: "athan-stop" })).catch(() => {});
+// Broadcast: reaches the sound page and any open new tab playing the backup athan.
+const stopAthan = () => chrome.runtime.sendMessage({ target: "offscreen", type: "athan-stop" }).catch(() => {});
 async function syncAmbient(pomo, s) {
   const want = pomo.status === "running" && pomo.mode === "focus" ? s.sound.ambient || "off" : "off";
   if (want === "off" && !(await chrome.offscreen?.hasDocument?.())) return;
@@ -163,6 +181,7 @@ chrome.notifications.onButtonClicked.addListener(async (id, i) => {
   }
   if (kind === "at") {
     stopAthan();
+    if (hm === "test") return;
     if (i === 0) return setPrayed(key, true);
     return chrome.alarms.create(`prayer|snooze|${prayer}|${hm}`, { when: Date.now() + 5 * 60000 });
   }
@@ -291,7 +310,14 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case "pomo-task": pomo.task = String(msg.task || "").slice(0, 120); break;
       case "settings-changed": setTimeout(scheduleAll, 500); syncAmbient(pomo, s); return {};
       case "athan-play": playAthan(s); return {};
+      case "test-prayer": {
+        if (s.athan.on) playAthan(s);
+        const level = await Promise.resolve(chrome.notifications.getPermissionLevel?.()).catch(() => "");
+        await notify(`at|isha|Isha|test`, { iconUrl: "icons/n-isha.png", title: "Test · It's time for Isha · العشاء", message: "This is how Waqt tells you it's time to pray.", contextMessage: s.athan.on ? "close to stop the athan" : "", buttons: [{ title: "✓ I prayed" }, { title: "Remind me in 5 min" }], requireInteraction: true, silent: s.athan.on });
+        return { level: level || "granted" };
+      }
       case "athan-stop": stopAthan(); return {};
+      case "athan-status": { const has = await chrome.offscreen?.hasDocument?.(); const r = has ? await toSound({ type: "status" }) : null; return { athan: !!r?.athan }; }
       case "mix-play": { const m = mz.sp[msg.space]?.mixes?.find(x => x.id === msg.id); if (m) await openMix(m); return {}; }
       default: return {};
     }

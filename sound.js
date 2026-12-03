@@ -11,7 +11,7 @@
     if (!/^https:\/\/cdn\.aladhan\.com\//.test(String(url))) return;
     athanEl = new Audio(url); athanEl.volume = Math.max(0.05, Math.min(1, Number(volume) || 0.8));
     athanEl.addEventListener("ended", () => { athanEl = null; });
-    athanEl.play().catch(() => { athanEl = null; });
+    athanEl.play().catch(e => { console.warn("Waqt athan:", e?.message); athanEl = null; });
   }
   function stopAthan() { if (athanEl) { athanEl.pause(); athanEl.removeAttribute("src"); athanEl.load(); athanEl = null; } }
   function noise(c, type) {
@@ -59,7 +59,7 @@
       if (msg.type === "athan") { athan(msg.url, msg.volume); reply({}); }
       else if (msg.type === "athan-stop") { stopAthan(); reply({}); }
       else if (msg.type === "ambient") { ambient(msg.kind, msg.volume); reply({}); }
-      else if (msg.type === "status") reply({ ambient: amb?.kind || "off" });
+      else if (msg.type === "status") reply({ ambient: amb?.kind || "off", athan: !!athanEl && !athanEl.paused });
     });
   }
 })(typeof self !== "undefined" ? self : this);

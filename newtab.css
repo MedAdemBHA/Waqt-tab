@@ -175,7 +175,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--ink); box-shadow
 .mix-favs .fav .letter { width: 20px; height: 20px; background: #17171c; color: #fff; border-radius: 50%; }
 .mix-play { position: absolute; inset-block-end: 12px; inset-inline-end: 12px; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: #17171c; color: #fff; border: 2px solid #17171c; transition: transform .15s; }
 .mix-play svg { width: 20px; height: 20px; }
-.mix-play, .pomo-side .row { direction: ltr; } /* media controls keep their direction in Arabic */
+.pomo-side .row { direction: ltr; } /* timer controls keep their direction in Arabic */
 .mix-cover:hover .mix-play { transform: scale(1.1); background: var(--yellow); color: #17171c; }
 .mix-info { display: flex; align-items: center; gap: 6px; padding-inline: 4px; }
 .mix-info b { display: block; font: 800 15px/1.2 var(--f-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -524,3 +524,39 @@ body.enter .path-grid i { animation: pop-in .4s var(--spring) backwards; animati
 ::view-transition-group(*) { animation-duration: .38s; animation-timing-function: var(--ease); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+
+/* ---------- dropdown ---------- */
+.dd { position: relative; display: inline-flex; min-width: 0; }
+label.field > .dd, .form-row .dd { display: flex; width: 100%; }
+.dd > select { position: absolute; inset: 0; opacity: 0; pointer-events: none; width: 100%; height: 100%; }
+.dd-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 42px; padding-inline: 14px 10px;
+  background: var(--surface-2); border: 1.5px solid var(--soft-line); border-radius: 12px; cursor: pointer; text-align: start; font-size: 14px;
+  transition: border-color .15s, box-shadow .15s, transform .15s var(--spring); }
+.dd-btn:hover { border-color: var(--ink); }
+.dd-btn:focus-visible, .dd-btn[aria-expanded="true"] { outline: 0; border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent); }
+.dd-btn[aria-expanded="true"] .dd-chev { transform: rotate(180deg); }
+.dd-btn:disabled { opacity: .5; cursor: default; }
+.dd-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-chev { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .6; transition: transform .2s var(--ease); }
+.dd-mini-select .dd-btn { background: var(--surface); min-height: 32px; font-size: 13px; padding-inline: 10px 8px; border-radius: 10px; }
+.dd-sp-color { flex: none; }
+.dd-sp-color .dd-btn { width: auto; padding-inline: 10px 8px; min-height: 42px; }
+.dd-dot { width: 20px; height: 20px; border-radius: 50%; background: var(--c); border: 2px solid var(--ink); flex: none; display: inline-block; }
+.dd-menu { position: fixed; z-index: 1000; overflow: auto; padding: 6px; background: var(--surface); color: var(--fg); border: var(--bw) solid var(--ink); border-radius: 14px;
+  box-shadow: 0 4px 0 var(--ink), 0 18px 40px rgba(0,0,0,.18); transform-origin: top center; animation: dd-in .16s var(--ease); overscroll-behavior: contain; }
+.dd-menu.up { transform-origin: bottom center; }
+.dd-menu.out { animation: dd-out .12s var(--ease) forwards; }
+.dd-menu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 9px; background: transparent;
+  text-align: start; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.dd-menu button:hover, .dd-menu button:focus-visible { background: color-mix(in srgb, var(--yellow) 30%, transparent); outline: 0; }
+.dd-menu button[aria-selected="true"] { font-weight: 700; }
+.dd-menu button:disabled { opacity: .4; cursor: default; }
+.dd-check { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.dd-menu button[aria-selected="true"] .dd-check { opacity: 1; }
+.dd-menu.swatches { display: grid; grid-template-columns: repeat(4, 36px); gap: 6px; }
+.dd-menu.swatches button { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; }
+.dd-menu.swatches .dd-dot { width: 24px; height: 24px; }
+.dd-menu.swatches button[aria-selected="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+@keyframes dd-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
+@keyframes dd-out { to { opacity: 0; transform: translateY(-4px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .dd-menu, .dd-menu.out { animation: none; } }

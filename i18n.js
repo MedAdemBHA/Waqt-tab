@@ -238,3 +238,7 @@ Object.assign(MZ_I18N.ar, {
   journal_empty: "لا شيء في هذا اليوم. من أي موقع اضغط زر وقت أو Alt+Shift+S.", search_notes: "ابحث في الملاحظات",
   delete_note_q: "حذف هذه الملاحظة؟", results: "{n} نتيجة", today_btn: "اليوم", shot_hint: "اضغط للتكبير", space_label: "المساحة",
 });
+
+Object.assign(MZ_I18N.en, { test_notif: "Test notification", test_notif_sent: "Sent. You should see it and hear the athan now.", test_notif_ext: "Works in Chrome only", notif_off: "Chrome notifications are off. Turn them on in macOS System Settings → Notifications → Google Chrome." });
+Object.assign(MZ_I18N.fr, { test_notif: "Tester la notification", test_notif_sent: "Envoyée. Vous devriez la voir et entendre l'adhan.", test_notif_ext: "Fonctionne seulement dans Chrome", notif_off: "Les notifications de Chrome sont désactivées. Activez-les dans Réglages Système → Notifications → Google Chrome." });
+Object.assign(MZ_I18N.ar, { test_notif: "جرّب الإشعار", test_notif_sent: "تم الإرسال. يجب أن ترى الإشعار وتسمع الأذان الآن.", test_notif_ext: "يعمل في كروم فقط", notif_off: "إشعارات كروم متوقفة. فعّلها من إعدادات النظام ← الإشعارات ← Google Chrome." });

@@ -324,8 +324,8 @@ function renderWird() {
       <div><b>${wird.page}</b><span>${esc(T("next_page"))}</span></div>
     </div>
     <div class="wird-actions">
-      <button class="btn small" data-act="wird-log" data-n="1">+1</button>
-      <button class="btn small" data-act="wird-log" data-n="5">+5</button>
+      <button class="btn small" data-act="wird-log" data-n="1" dir="ltr">+1</button>
+      <button class="btn small" data-act="wird-log" data-n="5" dir="ltr">+5</button>
       <button class="btn small" data-act="wird-log" data-n="-1" aria-label="-1">−</button>
       <a class="btn small primary" href="https://quran.com/page/${wird.page}" target="_blank" rel="noopener">${esc(T("open_page", { n: wird.page }))}</a>
     </div>
@@ -760,7 +760,7 @@ function openSettings(focus) {
         ${chk("data-athan", "on", s.athan.on, T("athan_on"))}
         <div class="form-row">
           <label class="field">${esc(T("athan_voice"))}<select data-athan="voice">${MZ_ATHANS.map((v, i) => opt(v, s.athan.voice, T("voice_n", { n: i + 1 }))).join("")}</select></label>
-          <div class="row"><button class="btn small" data-act="athan-preview">${esc(T("preview_athan"))}</button><button class="btn small ghost" data-act="athan-stop">${esc(T("stop_athan"))}</button></div>
+          <div class="row"><button class="btn small" data-act="athan-preview">${esc(T("preview_athan"))}</button><button class="btn small ghost" data-act="athan-stop">${esc(T("stop_athan"))}</button><button class="btn small" data-act="athan-test">🔔 ${esc(T("test_notif"))}</button></div>
         </div>
         <label class="field">${esc(T("volume"))}<input type="range" min="0.1" max="1" step="0.1" data-snd="volume" value="${esc(snd.volume)}"></label>
         <span class="mono-label muted">${esc(T("athan_note"))}</span>
@@ -883,8 +883,20 @@ function showOnboarding() {
 // ---------- render & tick ----------
 function renderAll() { applyLayout(); renderTop(); renderSubbar(); renderHero(); renderWird(); renderPomo(); renderYt(); renderView(); tick(); }
 let lastMin = -1, lastDay = "";
+// Backup for the athan: if this tab is open at prayer time and the background didn't start it, play it here.
+let athanDone = "";
+async function athanBackup(now) {
+  if (!S().athan.on || document.hidden) return;
+  const cur = currentPrayer(now, prayerDay(now)); if (!cur || isPrayed(cur.key)) return;
+  const id = mzDayKey(now) + cur.key; if (athanDone === id || now - cur.at > 90000 || now < cur.at) return;
+  athanDone = id; await new Promise(r => setTimeout(r, 3500));
+  if (MZSound?.athanPlaying()) return;
+  const st = EXT ? await send({ type: "athan-status" }) : null;
+  if (!st?.athan) MZSound?.athan(mzAthanUrl(S().athan.voice), S().sound.volume);
+}
 function tick() {
   const now = new Date();
+  athanBackup(now);
   const clk = `<bdi>${fmt(now)}</bdi>${S().clock24 ? "" : `<small>${ampm(now)}</small>`}`;
   if ($("#clock").innerHTML !== clk) { $("#clock").innerHTML = clk; if (lastMin !== -1) flash("#clock", "tick"); }
   updatePomoLive();
@@ -922,8 +934,14 @@ const A = {
   "reminder-next": () => { reminderShift++; renderReminder(); },
   "wird-log": el => logPages(Number(el.dataset.n)),
   "wird-restart": () => { wird.start = mzDayKey(); saveWird(); renderWird(); toast(T("path_restarted")); },
-  "athan-preview": () => (EXT ? send({ type: "athan-play" }) : MZSound?.athan(mzAthanUrl(S().athan.voice), S().sound.volume)),
-  "athan-stop": () => (EXT ? send({ type: "athan-stop" }) : MZSound?.stopAthan()),
+  // Preview plays right here (your click allows sound); stop silences both the page and the background.
+  "athan-preview": () => { if (EXT) send({ type: "athan-stop" }); MZSound?.athan(mzAthanUrl(S().athan.voice), S().sound.volume); },
+  "athan-test": async () => {
+    if (!EXT) return toast(T("test_notif_ext"));
+    const r = await send({ type: "test-prayer" });
+    toast(r?.level && r.level !== "granted" ? T("notif_off") : T("test_notif_sent"));
+  },
+  "athan-stop": () => { MZSound?.stopAthan(); if (EXT) send({ type: "athan-stop" }); },
   "pomo-start": () => send({ type: "pomo-start", task: $("#pomoTask")?.value || "" }),
   "pomo-pause": () => send({ type: "pomo-pause" }), "pomo-reset": () => send({ type: "pomo-reset" }), "pomo-skip": () => send({ type: "pomo-skip" }),
   "pomo-mode": el => send({ type: "pomo-mode", mode: el.dataset.mode }),
@@ -969,6 +987,7 @@ document.addEventListener("click", e => {
   if (el.type !== "checkbox") e.preventDefault(); fn(el);
 });
 document.addEventListener("keydown", e => {
+  if (ddOpen) return;
   if (e.key === "Escape") { if ($("#overlay").innerHTML && !$(".onboard")) closeOverlay(); else if (addingLink) { addingLink = false; renderLinks(); } return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
   if (e.key === "Enter" && document.activeElement?.classList.contains("idea")) { openIdea(document.activeElement.dataset.id); return; }
@@ -1058,6 +1077,78 @@ $("#themeBtn").addEventListener("click", () => {
   vt(() => { S().theme = next; applyTheme(); }); save(); toast(next === "auto" ? T("theme_auto_t") : T("theme_t", { t: T("theme_" + next) }));
 });
 
+// ---------- dropdowns: a styled menu instead of the system one (works in Arabic too) ----------
+// The real <select> stays in the page (hidden) so values and change events work as before.
+const DD_CHEV = '<svg class="dd-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+let ddOpen = null;
+function ddLabel(sel) {
+  const o = sel.selectedOptions[0]; if (!o) return "";
+  return sel.classList.contains("sp-color") ? `<span class="dd-dot" data-color="${esc(o.value)}"></span>` : `<span class="dd-text">${esc(o.text)}</span>`;
+}
+function fancySelect(sel) {
+  if (sel._dd || sel.multiple) return; sel._dd = true;
+  const wrap = document.createElement("span"); wrap.className = "dd" + (sel.className ? " " + sel.className.split(" ").map(c => "dd-" + c).join(" ") : "");
+  sel.before(wrap); wrap.append(sel); sel.tabIndex = -1; sel.setAttribute("aria-hidden", "true");
+  const btn = document.createElement("button"); btn.type = "button"; btn.className = "dd-btn";
+  btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+  const lab = sel.getAttribute("aria-label") || sel.closest("label")?.firstChild?.textContent?.trim(); if (lab) btn.setAttribute("aria-label", lab);
+  if (sel.title) btn.title = sel.title;
+  const sync = () => { btn.innerHTML = ddLabel(sel) + DD_CHEV; btn.disabled = sel.disabled; };
+  sync(); sel.addEventListener("change", sync); sel._ddSync = sync; wrap.append(btn);
+  btn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); ddOpen?.sel === sel ? ddClose() : ddShow(sel, btn); });
+  btn.addEventListener("keydown", e => { if (["ArrowDown", "ArrowUp", "Enter", " "].includes(e.key)) { e.preventDefault(); ddShow(sel, btn); } });
+  sel.closest("label")?.addEventListener("click", e => { if (e.target === e.currentTarget || e.target.nodeType === 3) { e.preventDefault(); btn.focus(); } });
+}
+function ddClose(focus) {
+  if (!ddOpen) return; const { menu, btn } = ddOpen; ddOpen = null;
+  btn.setAttribute("aria-expanded", "false"); menu.classList.add("out"); setTimeout(() => menu.remove(), 120);
+  if (focus) btn.focus();
+}
+function ddPick(sel, v) {
+  if (sel.value !== v) { sel.value = v; sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true })); }
+  sel._ddSync?.(); ddClose(true);
+}
+function ddShow(sel, btn) {
+  ddClose(); if (sel.disabled) return;
+  const swatch = sel.classList.contains("sp-color"), rtl = document.documentElement.dir === "rtl";
+  const menu = document.createElement("div"); menu.className = "dd-menu" + (swatch ? " swatches" : ""); menu.setAttribute("role", "listbox"); menu.dir = document.documentElement.dir || "ltr";
+  menu.innerHTML = [...sel.options].map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${o.selected}" ${o.disabled ? "disabled" : ""} title="${esc(o.text)}">${swatch ? `<span class="dd-dot" data-color="${esc(o.value)}"></span>` : `<span>${esc(o.text)}</span><svg class="dd-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`}</button>`).join("");
+  document.body.append(menu);
+  const r = btn.getBoundingClientRect(), mh = Math.min(menu.offsetHeight, 320), below = innerHeight - r.bottom - 12;
+  menu.style.minWidth = swatch ? "" : `${Math.max(r.width, 160)}px`;
+  const top = below >= mh || below >= r.top ? r.bottom + 6 : r.top - 6 - mh;
+  menu.style.top = `${Math.max(8, top)}px`; menu.style.maxHeight = `${mh}px`;
+  const w = menu.offsetWidth; let left = rtl ? r.right - w : r.left; left = Math.max(8, Math.min(left, innerWidth - w - 8));
+  menu.style.left = `${left}px`; menu.classList.toggle("up", top < r.top);
+  btn.setAttribute("aria-expanded", "true"); ddOpen = { sel, btn, menu };
+  const cur = menu.querySelector('[aria-selected="true"]') || menu.querySelector("button:not([disabled])");
+  cur?.focus({ preventScroll: true }); cur?.scrollIntoView({ block: "nearest" });
+  menu.addEventListener("click", e => { const b = e.target.closest("button[data-i]"); if (b) ddPick(sel, sel.options[b.dataset.i].value); });
+  let typed = "", typedT;
+  menu.addEventListener("keydown", e => {
+    const items = [...menu.querySelectorAll("button:not([disabled])")], i = items.indexOf(document.activeElement);
+    const grid = swatch ? 4 : 1, back = e.key === (rtl ? "ArrowRight" : "ArrowLeft"), fwd = e.key === (rtl ? "ArrowLeft" : "ArrowRight");
+    let n = null;
+    if (e.key === "ArrowDown") n = i + grid; else if (e.key === "ArrowUp") n = i - grid;
+    else if (swatch && fwd) n = i + 1; else if (swatch && back) n = i - 1;
+    else if (e.key === "Home") n = 0; else if (e.key === "End") n = items.length - 1;
+    else if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); e.stopPropagation(); return ddClose(true); }
+    else if (e.key.length === 1 && !swatch && e.key !== " ") {
+      typed += e.key.toLowerCase(); clearTimeout(typedT); typedT = setTimeout(() => typed = "", 600);
+      const hit = items.find(b => b.textContent.trim().toLowerCase().startsWith(typed)); if (hit) { hit.focus(); hit.scrollIntoView({ block: "nearest" }); }
+      return;
+    }
+    if (n != null) { e.preventDefault(); const t = items[Math.max(0, Math.min(items.length - 1, n))]; t?.focus(); t?.scrollIntoView({ block: "nearest" }); }
+  });
+}
+document.addEventListener("pointerdown", e => { if (ddOpen && !ddOpen.menu.contains(e.target) && !ddOpen.btn.contains(e.target)) ddClose(); }, true);
+addEventListener("resize", () => ddClose());
+document.addEventListener("scroll", e => { if (ddOpen && !ddOpen.menu.contains(e.target)) ddClose(); }, true);
+const fancyAll = root => root.querySelectorAll?.("select").forEach(fancySelect);
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === "SELECT") fancySelect(n); else fancyAll(n); } })
+  .observe(document.body, { childList: true, subtree: true });
+fancyAll(document);
+
 // ---------- boot ----------
 (async () => {
   const r = await store.get(["mz", "pomo", "yt", "stats", "verse", "prayed", "wird", "notes"]);
@@ -1067,6 +1158,8 @@ $("#themeBtn").addEventListener("click", () => {
   wird = { ...MZ_WIRD, ...(r.wird || {}) }; verse = r.verse || null;
   applyTheme(); applyLang(); renderAll(); enter(); loadVerse();
   if (!S().setup) showOnboarding();
+  // The worker's "stop athan" (notification closed, I prayed…) also silences a backup athan playing here.
+  if (EXT) chrome.runtime.onMessage.addListener(msg => { if (msg?.target === "offscreen" && msg.type === "athan-stop") MZSound?.stopAthan(); });
   if (EXT) chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== "local") return;
     if (ch.pomo) { pomo = { ...MZ_POMO, ...(ch.pomo.newValue || {}) }; if (document.activeElement?.id !== "pomoTask") renderPomo(); else updatePomoLive(); }
