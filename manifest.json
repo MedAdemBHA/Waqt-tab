@@ -1,0 +1,62 @@
+{
+  "manifest_version": 3,
+  "name": "Waqt: Prayer Times, Quran & Focus",
+  "short_name": "Waqt",
+  "version": "1.2.0",
+  "description": "Your new tab, built around prayer: athan, prayer times, Quran, daily wird, app launchers, a journal and a focus timer.",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "search",
+    "favicon",
+    "geolocation",
+    "offscreen",
+    "tabGroups",
+    "activeTab",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "https://api.alquran.cloud/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "youtube.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Waqt",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    },
+    "default_popup": "popup.html"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
+      "description": "Save this page to your Waqt journal"
+    }
+  }
+}

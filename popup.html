@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Save to Waqt</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=DM+Mono:wght@400;500&family=Cairo:wght@400;700&display=swap">
+<link rel="stylesheet" href="newtab.css">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body class="popup">
+<form id="cap" class="cap">
+  <header class="cap-head">
+    <span class="brand-mark small" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" class="face"/><path class="moon" d="M28.5 13.5a8 8 0 1 0 6 11.2 6.2 6.2 0 1 1-6-11.2z"/><path d="M24 24v-7M24 24l5 4"/></svg></span>
+    <h1 id="title">Save to Waqt</h1>
+    <time id="when" class="mono-label"></time>
+  </header>
+  <div class="cap-site"><img id="fav" alt=""><div class="grow"><b id="pageTitle"></b><span id="pageUrl" class="mono-label"></span></div></div>
+  <textarea id="text" rows="4" maxlength="4000"></textarea>
+  <figure class="cap-shot" id="shotBox" hidden><img id="shot" alt=""></figure>
+  <label class="check" id="shotRow"><input type="checkbox" id="withShot" checked><span id="shotLabel"></span></label>
+  <div class="cap-foot">
+    <div class="spaces" id="spaces" role="radiogroup"></div>
+    <button class="btn primary" id="saveBtn"></button>
+  </div>
+</form>
+<script src="defaults.js"></script>
+<script src="i18n.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

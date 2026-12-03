@@ -1,0 +1,18 @@
+/* The toolbar popup: save the current site (link, time, note, screenshot) to the Waqt journal. */
+body.popup { width: 380px; min-height: 0; background: var(--bg); }
+.cap { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.cap-head { display: flex; align-items: center; gap: 10px; }
+.cap-head h1 { flex: 1; font-size: 18px; font-weight: 800; }
+.brand-mark.small { width: 32px; height: 32px; border-radius: 10px; }
+.brand-mark.small svg { width: 26px; height: 26px; }
+.cap-site { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 14px; }
+.cap-site img { width: 22px; height: 22px; border-radius: 5px; }
+.cap-site b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cap-site .mono-label { display: block; text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cap textarea { min-height: 96px; background: var(--surface); }
+.cap-shot { margin: 0; border: 1.5px solid var(--ink); border-radius: 12px; overflow: hidden; max-height: 170px; transform: rotate(-1deg); box-shadow: var(--lift); }
+.cap-shot img { display: block; width: 100%; }
+.cap-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cap-foot .space-pill { height: 32px; padding-inline: 10px; font-size: 13px; }
+.cap.saved { animation: saved .5s var(--spring); }
+@keyframes saved { 40% { transform: scale(.97); } }

@@ -1,0 +1,1085 @@
+"use strict";
+/* Waqt: new tab page.
+   Storage keys: mz (settings, spaces and their data; written here), pomo / yt / stats (written by the worker),
+   prayed (both), wird (here, and the worker's reminder buttons), verse (today's cached verse). */
+
+// ---------- helpers ----------
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = n => String(n).padStart(2, "0");
+const newId = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+const isHttp = u => /^https?:\/\/[^\s/]+\.[^\s]+/i.test(String(u || ""));
+const fixUrl = u => { u = String(u || "").trim(); if (u && !/^[a-z]+:/i.test(u)) u = "https://" + u; return isHttp(u) ? u : ""; };
+const P = self.PrayCalc;
+const EXT = !!(self.chrome && chrome.storage && chrome.runtime && chrome.runtime.id);
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  play: svg('<path class="fill" d="M8 5.5v13l10.5-6.5z"/>'),
+  pause: svg('<rect class="fill" x="6.5" y="5" width="4" height="14" rx="1.2"/><rect class="fill" x="13.5" y="5" width="4" height="14" rx="1.2"/>'),
+  prev: svg('<path class="fill" d="M17 6v12l-8.5-6z"/><path d="M6.5 6v12"/>'),
+  next: svg('<path class="fill" d="M7 6v12l8.5-6z"/><path d="M17.5 6v12"/>'),
+  reset: svg('<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/>'),
+  skip: svg('<path d="M6 5l9 7-9 7zM18 5v14"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),
+  x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  pin: svg('<path d="M12 17v5M8 3h8l-1 6 3 3H6l3-3z"/>'),
+  edit: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
+  open: svg('<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>'),
+  chev: svg('<path d="M15 5l-7 7 7 7"/>'),
+  loop: svg('<path d="M4 11V9a3 3 0 0 1 3-3h12l-3-3M20 13v2a3 3 0 0 1-3 3H5l3 3"/>'),
+};
+
+const store = {
+  async get(keys) {
+    if (EXT) return chrome.storage.local.get(keys);
+    const o = {}; for (const k of keys) { try { const v = localStorage.getItem("mz:" + k); if (v) o[k] = JSON.parse(v); } catch {} } return o;
+  },
+  async remove(keys) {
+    if (EXT) return chrome.storage.local.remove(keys);
+    for (const k of [].concat(keys)) { try { localStorage.removeItem("mz:" + k); } catch {} }
+  },
+  async set(obj) {
+    if (EXT) return chrome.storage.local.set(obj);
+    for (const [k, v] of Object.entries(obj)) { try { localStorage.setItem("mz:" + k, JSON.stringify(v)); } catch {} }
+  },
+};
+
+// ---------- state ----------
+let mz, pomo, yt = {}, stats = {}, prayed = {}, wird, verse = null, notes = [], myWrite = "", saveT;
+let todayTab = "tasks", addingLink = false, reminderShift = 0;
+const S = () => mz.settings, W = () => mz.settings.widgets;
+const SPACE = () => mz.spaces.find(s => s.id === S().space) || mz.spaces[0];
+const SP = () => mz.sp[SPACE().id];
+const T = (k, v) => { let s = (MZ_I18N[S()?.lang] || MZ_I18N.en)[k] ?? MZ_I18N.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
+const COLORS = ["coral", "blue", "yellow", "mint", "lilac", "pink", "peach", "ink"];
+const TAGS = { Artifact: "lilac", App: "blue", Work: "coral", Learn: "mint", Life: "pink" };
+const COLS = ["ideas", "next", "building", "shipped"];
+const RECITERS = [["ar.alafasy", "Mishary Alafasy", 128], ["ar.husary", "Mahmoud Al-Husary", 128], ["ar.minshawi", "Al-Minshawi", 128], ["ar.abdulbasitmurattal", "Abdul Basit", 64], ["ar.mahermuaiqly", "Maher Al-Muaiqly", 128], ["ar.abdurrahmaansudais", "As-Sudais", 64], ["ar.saoodshuraym", "Ash-Shuraym", 64]];
+
+function normalize(m) {
+  const D = MZ_DEFAULTS;
+  m = m || structuredClone(D);
+  m.settings = { ...D.settings, ...(m.settings || {}) };
+  m.settings.widgets = { ...D.settings.widgets, ...(m.settings.widgets || {}) };
+  m.settings.wird = { ...D.settings.wird, ...(m.settings.wird || {}) };
+  m.settings.sound = { ...D.settings.sound, ...(m.settings.sound || {}) };
+  m.settings.athan = { ...D.settings.athan, ...(m.settings.athan || {}) };
+  if (!Array.isArray(m.spaces) || !m.spaces.length) m.spaces = structuredClone(D.spaces);
+  m.sp ||= {};
+  for (const sp of m.spaces) m.sp[sp.id] = { ...MZ_EMPTY_SPACE(), ...(m.sp[sp.id] || {}) };
+  if (m.tasks || m.links || m.notes) { // older versions kept these at the top level
+    const f = m.sp[m.spaces[0].id];
+    f.tasks = [...(m.tasks || []), ...f.tasks]; f.links = [...(m.links || []), ...f.links];
+    if (m.notes) f.notes = m.notes + (f.notes ? "\n" + f.notes : "");
+    delete m.tasks; delete m.links; delete m.notes;
+  }
+  if (!m.sp[m.settings.space]) m.settings.space = m.spaces[0].id;
+  return m;
+}
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { myWrite = newId(); mz._w = myWrite; store.set({ mz }); }, 250); }
+const saveWird = () => store.set({ wird });
+async function send(msg) {
+  if (EXT) { try { return await chrome.runtime.sendMessage(msg); } catch { return {}; } }
+  localWorker(msg);
+}
+let toastT;
+function toast(m) {
+  const t = $("#toast"); t.textContent = m; t.classList.remove("out"); t.hidden = false; clearTimeout(toastT);
+  toastT = setTimeout(() => { t.classList.add("out"); toastT = setTimeout(() => { t.hidden = true; t.classList.remove("out"); }, 200); }, 2800);
+}
+// ---------- motion ----------
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let enterT;
+function enter() { document.body.classList.add("enter"); clearTimeout(enterT); enterT = setTimeout(() => document.body.classList.remove("enter"), 1100); }
+const vt = fn => (document.startViewTransition && !calm() ? document.startViewTransition(fn) : fn());
+const flash = (sel, cls) => { const el = typeof sel === "string" ? $(sel) : sel; if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+let fresh = "";
+
+// ---------- time & prayer ----------
+const fmt = d => (S().clock24 ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : `${d.getHours() % 12 || 12}:${pad(d.getMinutes())}`);
+const ampm = d => (S().clock24 ? "" : d.getHours() < 12 ? "AM" : "PM");
+const prayerDay = (d = new Date()) => P.compute(d, Number(S().lat), Number(S().lng), S().method, Number(S().asr) || 1, S().offsets);
+const pName = k => { const p = P.PRAYERS.find(x => x[0] === k); return S().lang === "ar" ? p[2] : p[1]; };
+function nextPrayer(now = new Date()) {
+  const t = prayerDay(now);
+  for (const [k] of P.PRAYERS) if (t[k] > now) return { key: k, at: t[k], times: t };
+  const tm = new Date(now); tm.setDate(tm.getDate() + 1);
+  return { key: "fajr", at: prayerDay(tm).fajr, times: t, tomorrow: true };
+}
+const countText = ms => { const m = Math.max(0, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${pad(m % 60)}m` : `${m} min`; };
+const locale = () => ({ en: "en", fr: "fr", ar: "ar" }[S().lang] || "en");
+const hijri = d => { try { return new Intl.DateTimeFormat(`${locale()}-u-ca-islamic-umalqura`, { day: "numeric", month: "long", year: "numeric" }).format(d); } catch { return ""; } };
+const dayNum = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5);
+const arNum = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
+const TINT = { fajr: "blue", dhuhr: "yellow", asr: "mint", maghrib: "coral", isha: "lilac" };
+function rel(ts) {
+  if (!ts) return "";
+  const s = (ts - Date.now()) / 1000, f = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
+  for (const [u, n] of [["day", 86400], ["hour", 3600], ["minute", 60]]) if (Math.abs(s) >= n) return f.format(Math.round(s / n), u);
+  return f.format(0, "minute");
+}
+const addDays = (key, n) => { const [y, m, d] = key.split("-").map(Number); return mzDayKey(new Date(y, m - 1, d + n)); };
+
+// ---------- theme, language, layout ----------
+function applyTheme() {
+  const t = S().theme;
+  if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+}
+function applyLang() {
+  document.documentElement.lang = locale();
+  document.documentElement.dir = S().lang === "ar" ? "rtl" : "ltr";
+}
+function applyLayout() {
+  const w = W(), today = S().view === "today";
+  document.body.classList.toggle("zen", !!S().zen);
+  $("#zenBtn").setAttribute("aria-pressed", String(!!S().zen));
+  $("#v-today").hidden = !today; $("#v-projects").hidden = S().view !== "projects"; $("#v-ideas").hidden = S().view !== "ideas"; $("#v-journal").hidden = S().view !== "journal";
+  $("#links").hidden = !w.links; $("#verse").hidden = !w.verse; $("#pomo").hidden = !w.timer;
+  $("#today").hidden = !w.today; $("#yt").hidden = !w.youtube; $("#wird").hidden = !w.wird;
+  const sideEmpty = !w.timer && !w.wird && (S().zen || (!w.today && !w.youtube));
+  $(".col-side").hidden = sideEmpty; $(".canvas").classList.toggle("single", sideEmpty);
+}
+
+// ---------- header & switchers ----------
+function renderTop() {
+  const now = new Date(), name = S().name.trim(), h = now.getHours();
+  const g = T(h < 5 ? "greet_night" : h < 12 ? "greet_morning" : h < 18 ? "greet_afternoon" : "greet_evening");
+  $("#date").textContent = `${now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })} · ${hijri(now)}`;
+  $("#greet").textContent = `${g}${name ? (S().lang === "ar" ? " يا " : ", ") + name : ""}`;
+  $("#q").placeholder = T("search_ph"); $("#q").setAttribute("aria-label", T("search_ph"));
+  for (const [id, k] of [["zenBtn", "focus_mode"], ["themeBtn", "theme"], ["settingsBtn", "settings"]]) { $("#" + id).setAttribute("aria-label", T(k)); $("#" + id).title = T(k); }
+}
+function renderSubbar() {
+  $("#spaces").innerHTML = mz.spaces.map((s, i) => `<button role="tab" class="space-pill" data-color="${esc(s.color)}" data-act="space" data-id="${esc(s.id)}" aria-selected="${s.id === SPACE().id}" title="Alt+${i + 1}"><span aria-hidden="true">${esc(s.emoji)}</span>${esc(s.name)}</button>`).join("")
+    + `<button class="space-pill add" data-act="space-new" aria-label="${esc(T("space_add"))}" title="${esc(T("space_add"))}">+</button>`;
+  const sp = SP(), views = [["today", T("view_today"), "T"], ["projects", T("view_projects"), "P", sp.projects.length], ["ideas", T("view_ideas"), "I", sp.ideas.length], ["journal", T("view_journal"), "J", notes.filter(n => mzDayKey(new Date(n.at)) === mzDayKey()).length]];
+  $("#views").innerHTML = views.map(([id, l, key, n]) => `<button role="tab" data-act="view" data-id="${id}" aria-selected="${S().view === id}" title="${key}">${esc(l)}${n ? `<b>${n}</b>` : ""}</button>`).join("");
+}
+function setView(v) { if (S().view === v) return; vt(() => { S().view = v; save(); applyLayout(); renderSubbar(); renderView(); enter(); }); }
+function setSpace(id) { if (!mz.sp[id] || S().space === id) return; vt(() => { S().space = id; addingLink = false; save(); renderSubbar(); renderView(); enter(); }); }
+function renderView() {
+  const v = S().view;
+  if (v === "projects") renderProjects();
+  else if (v === "ideas") renderIdeas();
+  else if (v === "journal") renderJournal();
+  else { renderLinks(); renderMixes(); renderToday(); }
+}
+
+// ---------- hero: clock + prayers ----------
+const isPrayed = k => !!prayed[mzDayKey()]?.[k];
+function currentPrayer(now, t) { let cur = null; for (const [k] of P.PRAYERS) if (t[k] <= now) cur = { key: k, at: t[k] }; return cur; }
+function renderHero() {
+  const now = new Date(), np = nextPrayer(now), t = np.times, cur = currentPrayer(now, t);
+  const since = cur ? Math.floor((now - cur.at) / 60000) : 0;
+  const isNow = cur && since < 40 && !isPrayed(cur.key);
+  $("#next").className = `next${isNow ? " now" : ""}`;
+  $("#next").innerHTML = isNow ? `
+    <span class="sticker s-mint">${esc(T("its_time"))}</span>
+    <div class="next-name">${esc(pName(cur.key))}</div>
+    <div class="row"><button class="next-count pray-now" data-act="pray" data-key="${cur.key}">${esc(T("i_prayed"))}</button>${S().athan.on && since < 6 ? `<button class="chip-btn" data-act="athan-stop">${esc(T("stop_athan"))}</button>` : ""}</div>
+    <span class="mono-label">${esc(since ? T("started_ago", { n: since }) : T("started_now"))} · ${esc(T("then_at", { name: pName(np.key), time: fmt(np.at) }))}</span>` : `
+    <span class="sticker s-yellow">${esc(T("next_prayer"))}${np.tomorrow ? ` · ${esc(T("tomorrow"))}` : ""}</span>
+    <div class="next-name">${esc(pName(np.key))}</div>
+    <div class="next-count"><bdi>${countText(np.at - now)}</bdi></div>
+    <span class="mono-label">${esc(T("at_time", { time: `${fmt(np.at)} ${ampm(np.at)}` }))}</span>`;
+  $("#prayers").innerHTML = P.PRAYERS.map(([k, en, ar]) => {
+    const started = t[k] <= now, done = isPrayed(k), isNext = k === np.key && !np.tomorrow;
+    const cls = `pcell ${started && !done ? "past" : ""} ${done ? "prayed" : ""} ${isNext ? "is-next" : ""}`;
+    const inner = `<span class="dot" data-color="${TINT[k]}">${done ? "✓" : ""}</span><span class="pname"><b>${S().lang === "ar" ? ar : en}</b><span class="arabic">${S().lang === "ar" ? "" : ar}</span></span><span class="ptime"><bdi>${fmt(t[k])}</bdi><small>${ampm(t[k])}</small></span>`;
+    return started
+      ? `<button class="${cls}" data-act="pray" data-key="${k}" data-k="${k}" aria-pressed="${done}" title="${esc(done ? T("prayed_undo") : T("mark_prayed"))}">${inner}</button>`
+      : `<div class="${cls}">${inner}</div>`;
+  }).join("");
+  const count = P.PRAYERS.filter(([k]) => isPrayed(k)).length;
+  $("#heroFoot").innerHTML = `<button class="chip-btn" data-act="settings" title="${esc(T("change_location"))}">📍 ${esc(S().city || T("set_location"))}</button>
+    <span class="mono-label">${esc(T("prayed_count", { n: count }))}</span>
+    <span class="mono-label">${esc(T("sunrise", { time: `${fmt(t.sunrise)} ${ampm(t.sunrise)}` }))}</span>`;
+}
+async function togglePrayed(key) {
+  const day = mzDayKey(); prayed[day] ||= {};
+  prayed[day][key] = !prayed[day][key];
+  await store.set({ prayed }); renderHero(); renderWird(); flash(`.pcell[data-key="${key}"] .dot`, "pop");
+  if (prayed[day][key]) A["athan-stop"]();
+  if (prayed[day][key]) toast(T("prayed_toast", { name: pName(key) }));
+}
+
+// ---------- Quran player ----------
+const player = { n: 0, data: null, audio: null, loop: true, cache: new Map() };
+const dayAyah = () => 1 + ((dayNum() * 7919) % 6236);
+const reciter = () => RECITERS.find(r => r[0] === S().reciter) || RECITERS[0];
+async function fetchAyah(n) {
+  const ed = S().translation, key = `${n}|${ed}`;
+  if (player.cache.has(key)) return player.cache.get(key);
+  if (n === dayAyah() && verse && verse.day === mzDayKey() && verse.ed === ed && verse.n === n && verse.page) return verse;
+  const eds = ["quran-uthmani"].concat(ed !== "none" ? [ed] : []);
+  const j = await (await fetch(`https://api.alquran.cloud/v1/ayah/${n}/editions/${eds.join(",")}`)).json();
+  if (j.code !== 200 || !Array.isArray(j.data)) throw new Error("bad response");
+  const a = j.data[0], tr = j.data[1];
+  const v = { day: mzDayKey(), ed, n, ar: String(a.text || ""), tr: String(tr?.text || ""), surahEn: String(a.surah?.englishName || ""), surahAr: String(a.surah?.name || ""), surahNum: Number(a.surah?.number) || 0, ayah: Number(a.numberInSurah) || 0, ayahs: Number(a.surah?.numberOfAyahs) || 0,
+    surahTr: String(a.surah?.englishNameTranslation || ""), rev: String(a.surah?.revelationType || ""), juz: Number(a.juz) || 0, page: Number(a.page) || 0, hq: Number(a.hizbQuarter) || 0, sajda: !!a.sajda };
+  player.cache.set(key, v);
+  if (n === dayAyah()) { verse = v; store.set({ verse }); }
+  return v;
+}
+async function loadVerse(n) {
+  if (!W().verse) return;
+  const s = S(), useQuran = s.inspiration === "quran" || (s.inspiration === "both" && dayNum() % 2 === 0);
+  if (!useQuran) { stopAudio(); renderReminder(); return; }
+  n = ((n || player.n || dayAyah()) - 1 + 6236) % 6236 + 1;
+  player.n = n;
+  if (!player.data) $("#verse").innerHTML = `<p class="muted" style="margin:0">${esc(T("loading_verse"))}</p>`;
+  try { player.data = await fetchAyah(n); } catch { if (player.data) toast(T("verse_failed")); }
+  if (player.data) renderPlayer(); else renderReminder();
+}
+function renderPlayer() { // the verse as a mushaf page: surah band, details, where it sits in the Quran
+  const v = player.data, a = player.audio, reciting = a && !a.paused, isDay = v.n === dayAyah(), ar = S().lang === "ar";
+  const n = x => (ar ? arNum(x) : x), hizb = Math.ceil((v.hq || 0) / 4);
+  const fact = (label, val, of, pct) => `<div class="fact"><span>${esc(label)}</span><b>${n(val)}<small> / ${n(of)}</small></b><i style="--p:${Math.max(3, Math.min(100, pct))}%"></i></div>`;
+  const el = $("#verse"); el.className = `card verse mushaf${reciting ? " reciting" : ""}`;
+  el.innerHTML = `
+    <header class="surah-band"><h2 lang="ar" dir="rtl">${esc(v.surahAr)}</h2></header>
+    <div class="mushaf-meta">
+      <span class="sticker ${isDay ? "s-lilac" : "s-mint"}">${esc(isDay ? T("verse_day") : T("reading"))}</span>
+      <span class="meta-line"><b>${esc(v.surahEn)}</b>${v.surahTr ? ` · ${esc(v.surahTr)}` : ""}${v.rev ? ` · ${esc(T(v.rev === "Medinan" ? "medinan" : "meccan"))}` : ""}${v.sajda ? ` · <span class="sajda">۩ ${esc(T("sajda"))}</span>` : ""}</span>
+      <span class="row">
+        <button class="icon-btn small" data-act="verse-copy" aria-label="${esc(T("copy"))}" title="${esc(T("copy"))}">${ICON.copy}</button>
+        <a class="icon-btn small" href="https://quran.com/${v.surahNum}/${v.ayah}" target="_blank" rel="noopener" aria-label="${esc(T("read"))}" title="${esc(T("read"))}">${ICON.open}</a>
+      </span>
+    </div>
+    <p class="ar" lang="ar" dir="rtl">${esc(v.ar)} <span class="ayah-no">${arNum(v.ayah)}</span></p>
+    ${v.tr ? `<p class="tr">${esc(v.tr)}</p>` : ""}
+    <div class="facts">
+      ${fact(T("juz", { n: "" }).trim(), v.juz || 1, 30, ((v.juz || 1) / 30) * 100)}
+      ${fact(T("hizb", { n: "" }).trim(), hizb || 1, 60, ((hizb || 1) / 60) * 100)}
+      ${fact(T("page_n", { n: "" }).trim(), v.page || 1, 604, ((v.page || 1) / 604) * 100)}
+      ${fact(T("ayah_of", { n: "", t: "" }).replace(/\s*(of|sur|من)?\s*$/, "").trim(), v.ayah, v.ayahs, (v.ayah / Math.max(1, v.ayahs)) * 100)}
+    </div>
+    <footer class="recite">
+      <button class="icon-btn nav" data-act="ayah-prev" aria-label="${esc(T("prev_ayah"))}" title="${esc(T("prev_ayah"))}">${ICON.chev}</button>
+      <button class="listen-pill ${reciting ? "on" : ""}" data-act="verse-play"><span class="fill" id="plBar"></span><span class="lbl">${reciting ? ICON.pause : ICON.play}<span>${esc(reciting ? T("pause") : T("listen"))}</span><small>${esc(reciter()[1])}</small></span></button>
+      <button class="icon-btn nav fwd" data-act="ayah-next" aria-label="${esc(T("next_ayah"))}" title="${esc(T("next_ayah"))}">${ICON.chev}</button>
+      <label class="keep" title="${esc(T("keep_playing"))}"><input type="checkbox" data-act="ayah-loop" ${player.loop ? "checked" : ""}><span>${esc(T("keep_playing"))}</span></label>
+    </footer>`;
+  updateProgress();
+}
+function updateProgress() {
+  const a = player.audio, b = $("#plBar");
+  if (b) b.style.inlineSize = a && a.duration ? `${(a.currentTime / a.duration) * 100}%` : "0%";
+}
+function stopAudio() { const a = player.audio; if (!a) return; a._dead = true; player.audio = null; a.pause(); a.removeAttribute("src"); a.load(); }
+function playAyah() {
+  const v = player.data; if (!v) return;
+  if (player.audio && player.audio._n === v.n) { player.audio.paused ? player.audio.play().catch(() => {}) : player.audio.pause(); return; }
+  stopAudio();
+  const [ed, , br] = reciter();
+  const a = new Audio(`https://cdn.islamic.network/quran/audio/${br}/${ed}/${v.n}.mp3`); a._n = v.n;
+  a.volume = Number(S().sound.volume) || 0.8;
+  const live = fn => () => { if (!a._dead) fn(); };
+  a.addEventListener("play", live(renderPlayer)); a.addEventListener("pause", live(renderPlayer));
+  a.addEventListener("timeupdate", live(updateProgress));
+  a.addEventListener("ended", live(async () => { if (player.loop) { await loadVerse(player.n + 1); playAyah(); } else renderPlayer(); }));
+  a.addEventListener("error", live(() => { toast(T("audio_failed")); stopAudio(); renderPlayer(); }));
+  player.audio = a; a.play().catch(() => {});
+}
+function renderReminder() {
+  const list = self.MZ_REMINDERS, i = (dayNum() + reminderShift) % list.length, el = $("#verse");
+  el.className = "card verse reminder-card";
+  el.innerHTML = `<span class="sticker s-yellow tilt">${esc(T("reminder_day"))}</span>
+    <p class="reminder"><span class="qmark" aria-hidden="true">“</span>${esc(list[i])}</p>
+    <div class="row" style="justify-content:space-between"><span class="mono-label">${esc(T("mizan_reminders"))} · ${pad(i + 1)}</span><button class="btn small" data-act="reminder-next">${esc(T("another"))}</button></div>`;
+}
+
+// ---------- wird ----------
+function wirdDay(key) { const g = Number(S().wird.goal) || 10, read = wird.log[key] || 0, five = P.PRAYERS.every(([k]) => prayed[key]?.[k]); return { read, met: read >= g, five }; }
+function streak() {
+  let d = mzDayKey(), n = 0;
+  if (!wirdDay(d).met) d = addDays(d, -1);
+  while (wirdDay(d).met && n < 3650) { n++; d = addDays(d, -1); }
+  return n;
+}
+function renderWird() {
+  if (!W().wird) return;
+  const w = S().wird, goal = Number(w.goal) || 10, today = mzDayKey();
+  if (!wird.start) { wird.start = today; saveWird(); }
+  const t = wirdDay(today), days = Number(w.days) || 40;
+  let dayIdx = 0, good = 0, cells = "";
+  for (let i = 0; i < days; i++) {
+    const k = addDays(wird.start, i), d = wirdDay(k), future = k > today, isToday = k === today;
+    if (isToday) dayIdx = i + 1;
+    if (!future && d.met && d.five) good++;
+    const cls = future ? "future" : d.met && d.five ? "good" : d.met || d.five ? "half" : isToday ? "" : "miss";
+    cells += `<i class="${cls} ${isToday ? "today" : ""}" style="--d:${i}" title="${k}"></i>`;
+  }
+  if (!dayIdx) dayIdx = days;
+  $("#wird").innerHTML = `
+    <div class="wird-top">
+      <div><span class="sticker s-yellow">${esc(T("wird"))}</span><h3>${esc(T("wird_goal", { n: goal }))}</h3></div>
+      <span class="streak" title="${esc(T("streak_days", { n: streak() }))}">🔥 ${streak()}</span>
+    </div>
+    <div class="wird-stats">
+      <div><b><bdi>${t.read}/${goal}</bdi></b><span>${esc(T("pages_today"))}</span></div>
+      <div><b>${good}</b><span>${esc(T("good_days"))}</span></div>
+      <div><b>${wird.page}</b><span>${esc(T("next_page"))}</span></div>
+    </div>
+    <div class="wird-actions">
+      <button class="btn small" data-act="wird-log" data-n="1">+1</button>
+      <button class="btn small" data-act="wird-log" data-n="5">+5</button>
+      <button class="btn small" data-act="wird-log" data-n="-1" aria-label="-1">−</button>
+      <a class="btn small primary" href="https://quran.com/page/${wird.page}" target="_blank" rel="noopener">${esc(T("open_page", { n: wird.page }))}</a>
+    </div>
+    <div class="wird-path">
+      <div class="row" style="justify-content:space-between"><span class="mono-label">${esc(T("path", { n: days, d: dayIdx }))}</span><span class="mono-label">${good}/${days}</span></div>
+      <div class="path-grid">${cells}</div>
+      <span class="mono-label dim">${esc(T("path_hint"))}</span>
+    </div>`;
+}
+function logPages(n) {
+  const day = mzDayKey(), goal = Number(S().wird.goal) || 10, before = wird.log[day] || 0;
+  const after = Math.max(0, before + n); wird.log[day] = after;
+  let page = wird.page + (after - before);
+  if (page > 604) { page = 1; toast(T("khatm")); } else if (before < goal && after >= goal) toast(T("wird_done"));
+  wird.page = Math.max(1, page);
+  const keys = Object.keys(wird.log).sort(); while (keys.length > 400) delete wird.log[keys.shift()];
+  saveWird(); renderWird(); flash(".wird-stats b", "bump");
+}
+
+// ---------- focus timer ----------
+const minutesFor = mode => Number(mode === "focus" ? S().focus : mode === "short" ? S().short : S().long) || 25;
+function pomoLeft() { return pomo.status === "running" ? Math.max(0, pomo.endsAt - Date.now()) : pomo.status === "paused" ? pomo.remaining || 0 : minutesFor(pomo.mode) * 60000; }
+const mmss = ms => { const s = Math.ceil(ms / 1000); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
+const R = 62, CIRC = 2 * Math.PI * R;
+function renderPomo() {
+  if (!W().timer) return;
+  const s = S(), today = stats[mzDayKey()] || { focusMin: 0, sessions: 0 };
+  const every = Number(s.longEvery) || 4, filled = pomo.cycle % every;
+  const running = pomo.status === "running", paused = pomo.status === "paused";
+  const label = { focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode];
+  $("#pomo").innerHTML = `
+    ${running ? `<span class="sticker s-yellow tilt corner">${esc(pomo.mode === "focus" ? T("focus") : T("brk"))}</span>` : ""}
+    <div class="card-head">
+      <div class="seg" role="group" aria-label="${esc(T("timer_mode"))}">${[["focus", T("focus")], ["short", T("brk")], ["long", T("long")]].map(([m, l]) => `<button data-act="pomo-mode" data-mode="${m}" aria-pressed="${pomo.mode === m}">${esc(l)}</button>`).join("")}</div>
+      <span class="pill" title="${esc(T("focus_today"))}">🍅 ${Math.floor(today.focusMin / 60)}h ${pad(today.focusMin % 60)}m</span>
+    </div>
+    <div class="pomo-body">
+      <div class="ring ${pomo.mode === "focus" ? "" : "break"}">
+        <svg viewBox="0 0 150 150" aria-hidden="true"><circle class="track" cx="75" cy="75" r="${R}" fill="none" stroke-width="9"/><circle class="bar" id="ringBar" cx="75" cy="75" r="${R}" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${CIRC}" stroke-dashoffset="0"/></svg>
+        <div class="center"><div><span class="time" id="pomoTime">${mmss(pomoLeft())}</span><span class="lbl">${esc(label)}${paused ? ` · ${esc(T("paused"))}` : ""}</span></div></div>
+      </div>
+      <div class="pomo-side">
+        <input type="text" id="pomoTask" placeholder="${esc(T("working_on"))}" value="${esc(pomo.task)}" maxlength="120" aria-label="${esc(T("working_on"))}">
+        <div class="row">
+          <button class="bigplay" data-act="${running ? "pomo-pause" : "pomo-start"}" aria-label="${esc(running ? T("pause") : paused ? T("resume") : T("start"))}">${running ? ICON.pause : ICON.play}</button>
+          <button class="icon-btn" data-act="pomo-reset" aria-label="${esc(T("reset"))}" title="${esc(T("reset"))}">${ICON.reset}</button>
+          <button class="icon-btn" data-act="pomo-skip" aria-label="${esc(T("skip"))}" title="${esc(T("skip"))}">${ICON.skip}</button>
+        </div>
+        <div class="row" style="justify-content:space-between">
+          <div class="cycles" title="${esc(T("until_long", { n: every - filled }))}">${Array.from({ length: every }, (_, i) => `<i class="${i < filled ? "on" : ""}"></i>`).join("")}</div>
+          <select id="ambient" class="mini-select" aria-label="${esc(T("focus_sound"))}" title="${esc(T("focus_sound"))}">${["off", "rain", "waves", "brown"].map(v => `<option value="${v}" ${s.sound.ambient === v ? "selected" : ""}>${esc(T("snd_" + v))}</option>`).join("")}</select>
+        </div>
+      </div>
+    </div>
+    <div id="prayerWarn"></div>`;
+  updatePomoLive();
+}
+function updatePomoLive() {
+  const left = pomoLeft(), total = minutesFor(pomo.mode) * 60000;
+  const t = $("#pomoTime"); if (t) t.textContent = mmss(left);
+  const bar = $("#ringBar"); if (bar) bar.setAttribute("stroke-dashoffset", String(CIRC * (1 - Math.min(1, left / total))));
+  document.title = pomo.status === "running" ? `${mmss(left)} · ${pomo.mode === "focus" ? T("focus") : T("brk")}` : "New Tab";
+  const w = $("#prayerWarn");
+  if (w) {
+    const np = nextPrayer(), show = pomo.mode === "focus" && np.at.getTime() < Date.now() + left;
+    const html = show ? `<div class="prayer-warn">${esc(T("prayer_warn", { name: pName(np.key), time: fmt(np.at) }))}${S().pauseForPrayer ? esc(T("will_pause")) : ""}</div>` : "";
+    if (w.innerHTML !== html) w.innerHTML = html;
+  }
+}
+function localWorker(msg) { // preview outside Chrome only: stands in for background.js
+  const s = S();
+  if (msg.type === "pomo-start") { const ms = pomo.status === "paused" ? pomo.remaining : minutesFor(pomo.mode) * 60000; Object.assign(pomo, { status: "running", endsAt: Date.now() + ms, remaining: 0 }); if (msg.task != null) pomo.task = msg.task; }
+  if (msg.type === "pomo-pause") Object.assign(pomo, { status: "paused", remaining: Math.max(0, pomo.endsAt - Date.now()) });
+  if (msg.type === "pomo-reset") Object.assign(pomo, { status: "idle", remaining: 0, endsAt: 0 });
+  if (msg.type === "pomo-mode") Object.assign(pomo, { mode: msg.mode, status: "idle", remaining: 0, endsAt: 0 });
+  if (msg.type === "pomo-task") pomo.task = msg.task;
+  if (msg.type === "pomo-skip") { pomo.mode = pomo.mode === "focus" ? (((pomo.cycle + 1) % (Number(s.longEvery) || 4)) ? "short" : "long") : "focus"; Object.assign(pomo, { status: "idle", remaining: 0, endsAt: 0 }); }
+  if (msg.type?.startsWith("pomo")) { store.set({ pomo }); renderPomo(); MZSound?.ambient(pomo.status === "running" && pomo.mode === "focus" ? s.sound.ambient : "off", s.sound.volume); }
+}
+
+// ---------- tasks + notes (per space) ----------
+function renderToday() {
+  if (!W().today) return;
+  const sp = SP(), open = sp.tasks.filter(t => !t.done).length, done = sp.tasks.length - open;
+  const tab = (id, label) => `<button role="tab" data-act="tab" data-tab="${id}" aria-selected="${todayTab === id}">${label}</button>`;
+  const body = todayTab === "tasks" ? `
+    <form class="row" data-form="task"><input type="text" id="taskInput" class="grow" placeholder="${esc(T("add_task"))}" maxlength="200" aria-label="${esc(T("add_task"))}"><button class="icon-btn ink" aria-label="${esc(T("add"))}">${ICON.plus}</button></form>
+    ${sp.tasks.length ? `<div class="list">${sp.tasks.map(t => `<label class="task ${t.done ? "done" : ""} ${t.id === fresh ? "new" : ""}"><input type="checkbox" data-task="${esc(t.id)}" ${t.done ? "checked" : ""}><span>${esc(t.text)}</span><button class="icon-btn small x" data-act="task-del" data-id="${esc(t.id)}" aria-label="${esc(T("delete"))}">${ICON.x}</button></label>`).join("")}</div>` : `<div class="empty">${esc(T("tasks_empty"))}</div>`}
+    ${done ? `<button class="btn small ghost" data-act="tasks-clear" style="align-self:flex-start">${esc(T("clear_done", { n: done }))}</button>` : ""}`
+    : `<textarea id="notesArea" placeholder="${esc(T("notes_ph"))}" aria-label="${esc(T("notes"))}">${esc(sp.notes)}</textarea>`;
+  $("#today").innerHTML = `<div class="seg tabs" role="tablist">${tab("tasks", `${esc(T("tasks"))}${open ? ` <b>${open}</b>` : ""}`)}${tab("notes", esc(T("notes")))}</div>${body}`;
+}
+
+// ---------- shortcuts + pinned projects (per space) ----------
+const favicon = url => (EXT ? `${chrome.runtime.getURL("/_favicon/")}?pageUrl=${encodeURIComponent(url)}&size=32` : "");
+const iconFor = (url, label) => (EXT ? `<img src="${esc(favicon(url))}" alt="">` : `<span class="letter">${esc((label || "?")[0].toUpperCase())}</span>`);
+function renderLinks() {
+  if (!W().links) return;
+  const sp = SP();
+  const tiles = sp.links.map(l => `<div class="link-tile ${l.id === fresh ? "new" : ""}"><a href="${esc(l.url)}" title="${esc(l.url)}">${iconFor(l.url, l.title)}<span>${esc(l.title)}</span></a><button class="del" data-act="link-del" data-id="${esc(l.id)}" aria-label="${esc(T("remove", { name: l.title }))}">✕</button></div>`).join("");
+  const add = addingLink
+    ? `<form class="link-form" data-form="link"><span class="lf-label">${esc(T("new"))}</span><input type="text" id="linkTitle" placeholder="${esc(T("name"))}" required maxlength="30" aria-label="${esc(T("name"))}"><input type="text" inputmode="url" id="linkUrl" placeholder="${esc(T("address_ph"))}" required aria-label="URL"><button class="lf-btn go">${esc(T("add"))}</button><button type="button" class="lf-btn" data-act="link-add" aria-label="${esc(T("cancel"))}">✕</button></form>`
+    : sp.links.length < 14 ? `<button class="link-tile add-tile" data-act="link-add">+ ${sp.links.length ? "" : esc(T("add_shortcut"))}</button>` : "";
+  const pins = sp.projects.filter(p => p.pinned).map(p => `
+    <details class="proj-pill" data-color="${esc(p.color)}"><summary><span class="dot"></span>${esc(p.name)}<span aria-hidden="true">▾</span></summary>
+      <div class="pop">${p.links.length ? p.links.map(l => `<a href="${esc(l.url)}" data-proj="${esc(p.id)}">${iconFor(l.url, l.label)}<span>${esc(l.label)}</span></a>`).join("") : `<span class="muted">${esc(T("no_links"))}</span>`}
+      <button class="btn small" data-act="proj-edit" data-id="${esc(p.id)}">${esc(T("edit"))}</button></div></details>`).join("");
+  $("#links").innerHTML = tiles + add + (pins ? `<span class="links-sep" aria-hidden="true"></span>${pins}` : "");
+}
+
+// ---------- launch playlists (per space) ----------
+const dayName = n => new Intl.DateTimeFormat(locale(), { weekday: "short" }).format(new Date(2024, 0, 7 + n)); // 7 Jan 2024 was a Sunday
+const daysLabel = d => (d.length === 7 ? T("every_day") : [...d].sort().join() === "1,2,3,4,5" ? T("weekdays") : [...d].sort().map(dayName).join(" "));
+const favStack = links => links.slice(0, 4).map(l => `<span class="fav">${iconFor(l.url, l.label)}</span>`).join("");
+function renderMixes() {
+  const el = $("#mixes"); if (!W().mixes) { el.hidden = true; return; }
+  el.hidden = false;
+  const mixes = SP().mixes;
+  el.innerHTML = `
+    <div class="shelf-head"><span class="sticker s-coral tilt">⚡ ${esc(T("mixes"))}</span><span class="mono-label">${esc(T("mixes_sub"))}</span></div>
+    <div class="shelf">${mixes.map(m => `
+      <article class="mix" data-color="${esc(m.color)}">
+        <button class="mix-cover" data-act="mix-play" data-id="${esc(m.id)}" aria-label="${esc(T("play_mix"))} ${esc(m.name)}" title="${esc(m.links.map(l => l.label).join(" · "))}">
+          <span class="mix-emoji" aria-hidden="true">${esc(m.emoji)}</span>
+          <span class="mix-favs" aria-hidden="true">${favStack(m.links)}</span>
+          <span class="mix-play" aria-hidden="true">${ICON.open}</span>
+          ${m.lastPlay && Date.now() - m.lastPlay < 3 * 3600e3 ? `<span class="sticker s-yellow tilt corner">✓ ${esc(T("opened", { t: rel(m.lastPlay) }))}</span>` : ""}
+        </button>
+        <div class="mix-info">
+          <div class="grow"><b>${esc(m.name)}</b><span class="mono-label">${esc(T("apps", { n: m.links.length }))}${m.at && m.days?.length ? ` · ⏰ ${esc(m.at)} ${esc(daysLabel(m.days))}` : ""}</span></div>
+          <button class="icon-btn small" data-act="mix-edit" data-id="${esc(m.id)}" aria-label="${esc(T("edit"))}" title="${esc(T("edit"))}">${ICON.edit}</button>
+        </div>
+      </article>`).join("")}
+      <button class="mix mix-new" data-act="mix-new"><span class="plus" aria-hidden="true">${ICON.plus}</span><b>${esc(T("new_mix"))}</b></button>
+    </div>`;
+}
+function openMixPicker() {
+  $("#overlay").classList.remove("closing"), $("#overlay").innerHTML = `<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(T("new_mix"))}"><div class="drawer-inner">
+    <div class="drawer-head"><h2>${esc(T("new_mix"))}</h2><button class="btn small" data-act="close">${esc(T("cancel"))}</button></div>
+    <div class="drawer-body">
+      <p class="muted" style="margin:0">${esc(T("mix_pick"))}</p>
+      <div class="tpl-grid">${MZ_MIX_TEMPLATES.map((t, i) => `
+        <button class="tpl" data-color="${t.color}" data-act="mix-tpl" data-i="${i}">
+          <span class="mix-emoji" aria-hidden="true">${t.emoji}</span><b>${esc(t.name)}</b>
+          <span class="mono-label">${esc(t.links.map(l => l.label).join(" · "))}</span>
+          ${t.at ? `<span class="sticker s-yellow tilt corner">⏰ ${t.at}</span>` : ""}
+        </button>`).join("")}
+        <button class="tpl blank" data-act="mix-tpl" data-i="-1"><span class="mix-emoji" aria-hidden="true">＋</span><b>${esc(T("blank"))}</b></button>
+      </div>
+    </div></div></aside>`;
+}
+function openMix(id, tpl) {
+  const m = SP().mixes.find(x => x.id === id) || { id: "", name: "", emoji: "⚡", color: COLORS[SP().mixes.length % COLORS.length], links: [], at: "", ...(tpl ? structuredClone(tpl) : {}) };
+  if (!m.days?.length) m.days = [1, 2, 3, 4, 5];
+  $("#overlay").classList.remove("closing"), $("#overlay").innerHTML = `<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(T("mixes"))}">
+    <form data-form="mix" data-id="${esc(m.id)}" class="drawer-inner">
+      <div class="drawer-head"><h2>${esc(m.name || T("new_mix"))}</h2><button type="button" class="btn small" data-act="close">${esc(T("cancel"))}</button></div>
+      <div class="drawer-body">
+        <div class="form-row">
+          <label class="field" style="flex:0 0 76px">${esc(T("emoji"))}<input type="text" id="mEmoji" value="${esc(m.emoji)}" maxlength="2"></label>
+          <label class="field">${esc(T("mix_name"))}<input type="text" id="mName" value="${esc(m.name)}" required maxlength="32"></label>
+        </div>
+        <div class="field">${esc(T("color"))}${swatches("mColor", m.color)}</div>
+        <div class="field">${esc(T("apps_label"))}<div id="lrows">${(m.links.length ? m.links : [{}, {}, {}]).map(linkRow).join("")}</div>
+          <button type="button" class="btn small" data-act="lrow-add" style="align-self:flex-start">${esc(T("add_link"))}</button></div>
+        <div class="form-row">
+          <label class="field" style="flex:0 0 140px">${esc(T("ring_at"))}<input type="time" id="mAt" value="${esc(m.at)}"></label>
+          <div class="field">${esc(T("ring_days"))}<div class="day-chips">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label class="chip"><input type="checkbox" name="mDay" value="${d}" ${m.days.includes(d) ? "checked" : ""}><span>${esc(dayName(d))}</span></label>`).join("")}</div></div>
+        </div>
+        <span class="mono-label muted">${esc(T("no_ring"))}</span>
+      </div>
+      <div class="drawer-foot">${m.id ? `<button type="button" class="btn danger" data-act="mix-del" data-id="${esc(m.id)}">${esc(T("delete"))}</button>` : "<span></span>"}<button class="btn primary">${esc(T("save"))}</button></div>
+    </form></aside>`;
+  setTimeout(() => $("#mName")?.focus(), 30);
+}
+function saveMix(form) {
+  const sp = SP(), id = form.dataset.id;
+  const links = $$(".lrow", form).map(r => ({ label: $(".l-label", r).value.trim().slice(0, 30), url: fixUrl($(".l-url", r).value) })).filter(l => l.url).map(l => ({ id: newId(), ...l, label: l.label || new URL(l.url).hostname.replace(/^www\./, "") })).slice(0, 12);
+  const data = { name: $("#mName").value.trim().slice(0, 32), emoji: $("#mEmoji").value.trim().slice(0, 2) || "⚡", color: form.querySelector("input[name=mColor]:checked")?.value || "coral", links, at: /^\d\d:\d\d$/.test($("#mAt").value) ? $("#mAt").value : "", days: $$("input[name=mDay]:checked", form).map(c => Number(c.value)) };
+  if (!data.name) return;
+  const m = sp.mixes.find(x => x.id === id);
+  if (m) Object.assign(m, data); else sp.mixes.push({ id: newId(), lastPlay: 0, ...data });
+  save(); closeOverlay(); renderMixes();
+}
+function playMix(id) {
+  const m = SP().mixes.find(x => x.id === id); if (!m) return;
+  if (!m.links.length) { openMix(id); return; }
+  m.lastPlay = Date.now(); save(); renderMixes(); flash(`.mix-cover[data-id="${id}"]`, "launch");
+  toast(T("mix_opening", { n: m.links.length, name: m.name }));
+  if (EXT) send({ type: "mix-play", space: SPACE().id, id });
+  else { m.links.forEach(l => window.open(l.url, "_blank", "noopener")); }
+}
+
+// ---------- projects view ----------
+const initials = n => String(n || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+function renderProjects() {
+  const sp = SP(), sp0 = SPACE();
+  const statusOrder = { active: 0, paused: 1, done: 2 };
+  const list = [...sp.projects].sort((a, b) => (b.pinned - a.pinned) || (statusOrder[a.status] - statusOrder[b.status]) || (b.lastOpen || 0) - (a.lastOpen || 0));
+  $("#v-projects").innerHTML = `
+    <div class="view-head"><h2>${esc(sp0.emoji)} ${esc(sp0.name)} <span class="muted">· ${esc(T("projects_title"))}</span></h2><button class="btn primary" data-act="proj-new">${esc(T("new_project"))}</button></div>
+    ${list.length ? `<div class="proj-grid">${list.map(p => `
+      <article class="proj card" data-color="${esc(p.color)}">
+        ${p.status === "active" && p.lastOpen && Date.now() - p.lastOpen < 864e5 ? `<span class="sticker s-yellow tilt corner">HOT</span>` : ""}
+        <div class="proj-top">
+          <span class="bubble">${esc(initials(p.name))}</span>
+          <div class="grow"><h3>${esc(p.name)}</h3><span class="mono-label">${esc(T("status_" + p.status))} · ${esc(p.lastOpen ? T("opened", { t: rel(p.lastOpen) }) : T("not_opened"))}</span></div>
+          <button class="icon-btn small ${p.pinned ? "on" : ""}" data-act="proj-pin" data-id="${esc(p.id)}" aria-pressed="${!!p.pinned}" title="${esc(p.pinned ? T("unpin") : T("pin"))}" aria-label="${esc(p.pinned ? T("unpin") : T("pin"))}">${ICON.pin}</button>
+          <button class="icon-btn small" data-act="proj-edit" data-id="${esc(p.id)}" title="${esc(T("edit"))}" aria-label="${esc(T("edit"))}">${ICON.edit}</button>
+        </div>
+        ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ""}
+        ${p.links.length ? `<div class="plinks">${p.links.map(l => `<a class="plink" href="${esc(l.url)}" data-proj="${esc(p.id)}" title="${esc(l.url)}">${iconFor(l.url, l.label)}<span>${esc(l.label)}</span></a>`).join("")}</div>` : `<div class="empty">${esc(T("no_links"))}</div>`}
+        ${p.links.length > 1 ? `<button class="btn small" data-act="proj-open-all" data-id="${esc(p.id)}" style="align-self:flex-start">${ICON.open} ${esc(T("open_all"))} (${p.links.length})</button>` : ""}
+      </article>`).join("")}</div>` : `<div class="card empty-big"><p>${esc(T("projects_empty"))}</p><button class="btn primary" data-act="proj-new">${esc(T("new_project"))}</button></div>`}`;
+}
+function touchProject(id) { const p = SP().projects.find(x => x.id === id); if (p) { p.lastOpen = Date.now(); save(); } }
+function linkRow(l = {}) {
+  return `<div class="lrow"><input type="text" class="l-label" placeholder="${esc(T("link_label_ph"))}" value="${esc(l.label || "")}" maxlength="30" aria-label="${esc(T("link_label_ph"))}"><input type="text" inputmode="url" class="l-url" placeholder="https://…" value="${esc(l.url || "")}" aria-label="URL"><button type="button" class="icon-btn small" data-act="lrow-del" aria-label="${esc(T("delete"))}">${ICON.x}</button></div>`;
+}
+const swatches = (name, cur) => `<div class="swatches" role="radiogroup">${COLORS.map(c => `<label class="sw" data-color="${c}" title="${c}"><input type="radio" name="${name}" value="${c}" ${cur === c ? "checked" : ""}><span></span></label>`).join("")}</div>`;
+function openProject(id) {
+  const p = SP().projects.find(x => x.id === id) || { id: "", name: "", color: COLORS[SP().projects.length % COLORS.length], status: "active", desc: "", links: [], notes: "" };
+  $("#overlay").classList.remove("closing"), $("#overlay").innerHTML = `<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(T("project"))}">
+    <form data-form="project" data-id="${esc(p.id)}" class="drawer-inner">
+      <div class="drawer-head"><h2>${esc(p.id ? p.name : T("new_project").replace("+ ", ""))}</h2><button type="button" class="btn small" data-act="close">${esc(T("cancel"))}</button></div>
+      <div class="drawer-body">
+        <label class="field">${esc(T("project_name"))}<input type="text" id="pName" value="${esc(p.name)}" required maxlength="40"></label>
+        <label class="field">${esc(T("description"))}<input type="text" id="pDesc" value="${esc(p.desc)}" maxlength="140" placeholder="${esc(T("desc_ph"))}"></label>
+        <div class="form-row">
+          <div class="field">${esc(T("color"))}${swatches("pColor", p.color)}</div>
+          <label class="field" style="flex:0 0 150px">${esc(T("status"))}<select id="pStatus">${["active", "paused", "done"].map(s => `<option value="${s}" ${p.status === s ? "selected" : ""}>${esc(T("status_" + s))}</option>`).join("")}</select></label>
+        </div>
+        <div class="field">${esc(T("links_label"))}<div id="lrows">${(p.links.length ? p.links : [{}, {}]).map(linkRow).join("")}</div>
+          <button type="button" class="btn small" data-act="lrow-add" style="align-self:flex-start">${esc(T("add_link"))}</button></div>
+        <label class="field">${esc(T("notes_hint"))}<textarea id="pNotes" rows="4">${esc(p.notes)}</textarea></label>
+      </div>
+      <div class="drawer-foot">${p.id ? `<button type="button" class="btn danger" data-act="proj-del" data-id="${esc(p.id)}">${esc(T("delete"))}</button>` : "<span></span>"}<button class="btn primary">${esc(T("save"))}</button></div>
+    </form></aside>`;
+  setTimeout(() => $("#pName")?.focus(), 30);
+}
+function saveProject(form) {
+  const sp = SP(), id = form.dataset.id;
+  const links = $$(".lrow", form).map(r => ({ id: newId(), label: $(".l-label", r).value.trim().slice(0, 30), url: fixUrl($(".l-url", r).value) })).filter(l => l.url).map(l => ({ ...l, label: l.label || new URL(l.url).hostname.replace(/^www\./, "") }));
+  const data = { name: $("#pName").value.trim().slice(0, 40), desc: $("#pDesc").value.trim().slice(0, 140), color: form.querySelector("input[name=pColor]:checked")?.value || "coral", status: $("#pStatus").value, links, notes: $("#pNotes").value.slice(0, 5000) };
+  if (!data.name) return;
+  const p = sp.projects.find(x => x.id === id);
+  if (p) Object.assign(p, data); else sp.projects.push({ id: newId(), pinned: false, lastOpen: 0, created: Date.now(), ...data });
+  save(); closeOverlay(); renderSubbar(); renderView();
+}
+
+// ---------- ideas board ----------
+function renderIdeas() {
+  const sp = SP(), sp0 = SPACE(), proj = id => sp.projects.find(p => p.id === id);
+  $("#v-ideas").innerHTML = `
+    <div class="view-head"><h2>${esc(sp0.emoji)} ${esc(sp0.name)} <span class="muted">· ${esc(T("ideas_title"))}</span></h2><span class="mono-label">${esc(T("drag_hint"))}</span></div>
+    <div class="board">${COLS.map((c, ci) => {
+      const cards = sp.ideas.filter(i => i.col === c).sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created));
+      return `<section class="bcol" data-col="${c}" data-i="${ci}">
+        <header><h3>${esc(T("col_" + c))}</h3><span class="pill">${cards.length}</span></header>
+        ${c === "ideas" ? `<form data-form="idea"><input type="text" id="ideaInput" placeholder="${esc(T("idea_ph"))}" maxlength="140" aria-label="${esc(T("idea_ph"))}"></form>` : ""}
+        <div class="bcards">${cards.map(i => `<article class="idea ${i.id === fresh ? "new" : ""}" draggable="true" data-id="${esc(i.id)}" data-act="idea-open" tabindex="0">
+          <div class="row" style="justify-content:space-between"><span class="tag" data-color="${TAGS[i.tag] || "lilac"}">${esc(i.tag || "Idea")}</span>${i.link ? `<a class="icon-btn small" href="${esc(i.link)}" target="_blank" rel="noopener" title="${esc(i.link)}" aria-label="Open link">${ICON.open}</a>` : ""}</div>
+          <p>${esc(i.title)}</p>
+          ${proj(i.project) ? `<span class="mono-label"><span class="dot" data-color="${esc(proj(i.project).color)}"></span>${esc(proj(i.project).name)}</span>` : ""}
+        </article>`).join("")}</div></section>`; }).join("")}</div>`;
+}
+function openIdea(id) {
+  const sp = SP(), i = sp.ideas.find(x => x.id === id); if (!i) return;
+  $("#overlay").classList.remove("closing"), $("#overlay").innerHTML = `<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(T("idea"))}">
+    <form data-form="idea-edit" data-id="${esc(i.id)}" class="drawer-inner">
+      <div class="drawer-head"><h2>${esc(T("idea"))}</h2><button type="button" class="btn small" data-act="close">${esc(T("cancel"))}</button></div>
+      <div class="drawer-body">
+        <label class="field">${esc(T("title"))}<input type="text" id="iTitle" value="${esc(i.title)}" required maxlength="140"></label>
+        <div class="form-row">
+          <label class="field">${esc(T("tag"))}<select id="iTag">${Object.keys(TAGS).map(t => `<option ${i.tag === t ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+          <label class="field">${esc(T("column"))}<select id="iCol">${COLS.map(c => `<option value="${c}" ${i.col === c ? "selected" : ""}>${esc(T("col_" + c))}</option>`).join("")}</select></label>
+          <label class="field">${esc(T("project"))}<select id="iProj"><option value="">${esc(T("none"))}</option>${sp.projects.map(p => `<option value="${esc(p.id)}" ${i.project === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
+        </div>
+        <label class="field">${esc(T("link_opt"))}<input type="text" inputmode="url" id="iLink" value="${esc(i.link || "")}" placeholder="https://claude.ai/artifact/…"></label>
+        <label class="field">${esc(T("notes"))}<textarea id="iNotes" rows="6">${esc(i.notes || "")}</textarea></label>
+      </div>
+      <div class="drawer-foot"><button type="button" class="btn danger" data-act="idea-del" data-id="${esc(i.id)}">${esc(T("delete"))}</button><button class="btn primary">${esc(T("save"))}</button></div>
+    </form></aside>`;
+}
+let dragId = "";
+document.addEventListener("dragstart", e => { const c = e.target.closest?.(".idea"); if (!c) return; dragId = c.dataset.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragId); c.classList.add("dragging"); });
+document.addEventListener("dragend", e => { e.target.closest?.(".idea")?.classList.remove("dragging"); $$(".bcol.over").forEach(c => c.classList.remove("over")); });
+document.addEventListener("dragover", e => { const col = e.target.closest?.(".bcol"); if (!col || !dragId) return; e.preventDefault(); $$(".bcol.over").forEach(c => c !== col && c.classList.remove("over")); col.classList.add("over"); });
+document.addEventListener("drop", e => {
+  const col = e.target.closest?.(".bcol"); if (!col || !dragId) return; e.preventDefault();
+  const i = SP().ideas.find(x => x.id === dragId); dragId = "";
+  if (!i) return;
+  const before = e.target.closest(".idea");
+  i.col = col.dataset.col;
+  const siblings = SP().ideas.filter(x => x.col === i.col && x.id !== i.id).sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created));
+  const idx = before ? siblings.findIndex(x => x.id === before.dataset.id) : siblings.length;
+  siblings.splice(idx < 0 ? siblings.length : idx, 0, i); siblings.forEach((x, n) => (x.order = n));
+  save(); renderIdeas();
+  if (i.col === "shipped") toast(T("shipped"));
+});
+
+// ---------- journal: notes saved from any site (link, time, screenshot) on a calendar ----------
+let calMonth = null, selDay = "", noteQ = "";
+const domain = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+const saveNotes = () => store.set({ notes });
+function noteCard(n) {
+  const sp = mz.spaces.find(s => s.id === n.space), at = new Date(n.at);
+  return `<article class="jnote ${n.id === fresh ? "new" : ""}" data-id="${esc(n.id)}">
+    <time><bdi>${fmt(at)}</bdi>${noteQ ? `<small>${esc(at.toLocaleDateString(locale(), { day: "numeric", month: "short" }))}</small>` : ""}</time>
+    <div class="jbody">
+      ${n.url ? `<a class="jsite" href="${esc(n.url)}" target="_blank" rel="noopener" title="${esc(n.url)}">${iconFor(n.url, n.title || domain(n.url))}<b>${esc(n.title || domain(n.url))}</b><span class="mono-label">${esc(domain(n.url))}</span></a>` : ""}
+      ${n.text ? `<p>${esc(n.text)}</p>` : ""}
+      ${n.shot ? `<button class="jshot" data-act="shot-open" data-id="${esc(n.id)}" title="${esc(T("shot_hint"))}"><img data-shot="${esc(n.id)}" alt=""></button>` : ""}
+      <footer>${sp ? `<span class="pill" data-color="${esc(sp.color)}">${esc(sp.emoji)} ${esc(sp.name)}</span>` : ""}<button class="icon-btn small x" data-act="note-del" data-id="${esc(n.id)}" aria-label="${esc(T("delete"))}" title="${esc(T("delete"))}">${ICON.x}</button></footer>
+    </div>
+  </article>`;
+}
+function renderJournal() {
+  const today = mzDayKey(); selDay ||= today;
+  if (!calMonth) { const [y, m] = selDay.split("-").map(Number); calMonth = new Date(y, m - 1, 1); }
+  const byDay = {}; for (const n of notes) (byDay[mzDayKey(new Date(n.at))] ||= []).push(n);
+  const y = calMonth.getFullYear(), mo = calMonth.getMonth(), lead = (new Date(y, mo, 1).getDay() + 6) % 7, days = new Date(y, mo + 1, 0).getDate();
+  let cells = Array.from({ length: lead }, () => `<span></span>`).join("");
+  for (let d = 1; d <= days; d++) {
+    const k = mzDayKey(new Date(y, mo, d)), c = byDay[k]?.length || 0;
+    cells += `<button class="cal-day ${c ? "has" : ""} ${k === today ? "is-today" : ""} ${k === selDay && !noteQ ? "sel" : ""}" data-act="cal-day" data-day="${k}" aria-label="${k}${c ? ` · ${c}` : ""}"><span>${d}</span>${c ? `<i>${"<b></b>".repeat(Math.min(3, c))}</i>` : ""}</button>`;
+  }
+  const q = noteQ.trim().toLowerCase();
+  const list = (q ? notes.filter(n => `${n.text} ${n.title} ${n.url}`.toLowerCase().includes(q)) : byDay[selDay] || []).slice().sort((a, b) => (q ? b.at - a.at : a.at - b.at));
+  const [sy, sm, sd] = selDay.split("-").map(Number), selDate = new Date(sy, sm - 1, sd);
+  $("#v-journal").innerHTML = `
+    <div class="view-head"><h2>${esc(T("view_journal"))} <span class="muted">· <kbd>Alt+Shift+S</kbd></span></h2>
+      <label class="search jsearch">${'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'}<input id="jq" type="search" placeholder="${esc(T("search_notes"))}" value="${esc(noteQ)}" autocomplete="off"></label></div>
+    <div class="journal">
+      <aside class="card cal">
+        <div class="cal-head">
+          <button class="icon-btn small nav" data-act="cal-prev" aria-label="‹">${ICON.chev}</button>
+          <h3>${esc(calMonth.toLocaleDateString(locale(), { month: "long", year: "numeric" }))}</h3>
+          <button class="icon-btn small nav fwd" data-act="cal-next" aria-label="›">${ICON.chev}</button>
+        </div>
+        <div class="cal-grid">${[1, 2, 3, 4, 5, 6, 0].map(d => `<span class="cal-dow">${esc(dayName(d))}</span>`).join("")}${cells}</div>
+        <button class="btn small" data-act="cal-today">${esc(T("today_btn"))}</button>
+      </aside>
+      <section class="jday">
+        <header class="jday-head">
+          ${q ? `<h3>${esc(T("results", { n: list.length }))}</h3>` : `<h3>${esc(selDate.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }))}</h3><span class="pill">${list.length}</span>`}
+        </header>
+        ${q ? "" : `<form class="row jadd" data-form="jnote"><input type="text" id="jnoteInput" class="grow" placeholder="${esc(T("quick_note_ph"))}" maxlength="4000" aria-label="${esc(T("quick_note_ph"))}"><button class="icon-btn ink" aria-label="${esc(T("add"))}">${ICON.plus}</button></form>`}
+        <div class="jlist">${list.length ? list.map(noteCard).join("") : `<div class="empty jempty">${esc(T("journal_empty"))}</div>`}</div>
+      </section>
+    </div>`;
+  $$("img[data-shot]").forEach(async img => { const k = `shot:${img.dataset.shot}`, r = await store.get([k]); if (r[k]) img.src = r[k]; else img.closest(".jshot")?.remove(); });
+}
+async function openShot(id) {
+  const k = `shot:${id}`, r = await store.get([k]); if (!r[k]) return;
+  const n = notes.find(x => x.id === id);
+  $("#overlay").classList.remove("closing"), $("#overlay").innerHTML = `<div class="scrim" data-act="close"></div>
+    <div class="lightbox" role="dialog" aria-modal="true" aria-label="${esc(n?.title || "Screenshot")}">
+      <div class="lb-bar"><span>${esc(n?.title || "")}</span><span class="mono-label">${esc(T("shot_hint"))}</span><button class="icon-btn small" data-act="close" aria-label="${esc(T("cancel"))}">${ICON.x}</button></div>
+      <div class="lb-frame"><img src="${esc(r[k])}" alt="" data-act="zoom"></div>
+    </div>`;
+}
+
+// ---------- YouTube (optional) ----------
+function renderYt() {
+  if (!W().youtube) return;
+  const all = Object.values(yt).sort((a, b) => (b.last?.at || b.added || 0) - (a.last?.at || a.added || 0));
+  const tracked = all.filter(p => p.tracked), sugg = all.filter(p => !p.tracked && !p.dismissed).slice(0, 2);
+  $("#yt").innerHTML = `
+    <div class="card-head"><h3>${esc(T("yt_title"))}</h3></div>
+    ${tracked.map(p => {
+      const w = p.watched?.length || 0, pct = p.total ? Math.min(100, (w / p.total) * 100) : 0;
+      const href = p.last?.video ? `https://www.youtube.com/watch?v=${encodeURIComponent(p.last.video)}&list=${encodeURIComponent(p.id)}` : `https://www.youtube.com/playlist?list=${encodeURIComponent(p.id)}`;
+      return `<div class="yt-item"><div class="row"><span class="t">${esc(p.title || T("untitled"))}</span><button class="icon-btn small" data-act="yt-remove" data-id="${esc(p.id)}" aria-label="${esc(T("stop_tracking"))}">${ICON.x}</button></div>
+        ${p.total ? `<div class="pl-progress"><span style="width:${pct}%"></span></div>` : ""}
+        <div class="row" style="justify-content:space-between"><span class="mono-label">${p.total ? `${w} / ${p.total}` : esc(T("watched", { n: w }))}</span><a class="btn small" href="${esc(href)}">${esc(T("continue"))}</a></div></div>`; }).join("")}
+    ${sugg.map(p => `<div class="suggest"><span>${esc(T("track_q", { name: p.title || "playlist" }))}</span><button class="btn small primary" data-act="yt-track" data-id="${esc(p.id)}">${esc(T("track"))}</button><button class="icon-btn small" data-act="yt-dismiss" data-id="${esc(p.id)}" aria-label="${esc(T("dismiss"))}">${ICON.x}</button></div>`).join("")}
+    ${!tracked.length && !sugg.length ? `<div class="empty">${esc(T("yt_empty"))}</div>` : ""}
+    <form class="row" data-form="yt"><input type="text" inputmode="url" id="ytUrl" class="grow" placeholder="${esc(T("yt_paste"))}" aria-label="${esc(T("yt_paste"))}"><button class="btn small">${esc(T("add"))}</button></form>`;
+}
+
+// ---------- settings ----------
+function cityOptions(sel) {
+  const known = P.CITIES.some(c => c[0] === sel);
+  return (known ? "" : `<option selected>${esc(sel || "My location")}</option>`) + P.CITIES.map(([n]) => `<option ${n === sel ? "selected" : ""}>${esc(n)}</option>`).join("");
+}
+const opt = (v, cur, label) => `<option value="${esc(v)}" ${String(cur) === String(v) ? "selected" : ""}>${esc(label)}</option>`;
+const chk = (attr, key, on, label) => `<label class="check"><input type="checkbox" ${attr}="${key}" ${on ? "checked" : ""}>${esc(label)}</label>`;
+function openSettings(focus) {
+  const s = S(), w = W(), wd = s.wird, snd = s.sound;
+  $("#overlay").classList.remove("closing"), $("#overlay").innerHTML = `<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(T("settings"))}"><div class="drawer-inner">
+    <div class="drawer-head"><h2>${esc(T("settings"))}</h2><button class="btn small primary" data-act="close">${esc(T("done"))}</button></div>
+    <div class="drawer-body">
+      <div class="section"><h3>${esc(T("language"))}</h3>
+        <div class="seg" role="group">${[["en", "English"], ["fr", "Français"], ["ar", "العربية"]].map(([v, l]) => `<button data-act="lang" data-lang="${v}" aria-pressed="${s.lang === v}">${l}</button>`).join("")}</div>
+      </div>
+      <div class="section" id="spacesSection"><h3>${esc(T("spaces"))}</h3>
+        ${mz.spaces.map(sp => `<div class="space-row" data-space="${esc(sp.id)}">
+          <input type="text" class="sp-emoji" value="${esc(sp.emoji)}" maxlength="2" aria-label="Emoji">
+          <input type="text" class="sp-name" value="${esc(sp.name)}" maxlength="24" aria-label="${esc(T("space_name"))}">
+          <select class="sp-color" aria-label="${esc(T("color"))}">${COLORS.map(c => opt(c, sp.color, c)).join("")}</select>
+          ${mz.spaces.length > 1 ? `<button class="icon-btn small" data-act="space-del" data-id="${esc(sp.id)}" aria-label="${esc(T("delete_space"))}" title="${esc(T("delete_space"))}">${ICON.x}</button>` : ""}
+        </div>`).join("")}
+        <button class="btn small" data-act="space-add" style="align-self:flex-start">${esc(T("add_space"))}</button>
+      </div>
+      <div class="section"><h3>${esc(T("show_on_page"))}</h3>
+        <div class="toggles">${["links", "mixes", "verse", "wird", "timer", "today", "youtube"].map(k => chk("data-widget", k, w[k], T("w_" + k))).join("")}</div>
+      </div>
+      <div class="section"><h3>${esc(T("you_place"))}</h3>
+        <label class="field">${esc(T("your_name"))}<input type="text" data-set="name" value="${esc(s.name)}" maxlength="30" placeholder="${esc(T("name_ph"))}"></label>
+        <div class="form-row">
+          <label class="field">${esc(T("city"))}<select data-set="city">${cityOptions(s.city)}</select></label>
+          <div><button class="btn" data-act="locate" style="width:100%">${esc(T("use_location"))}</button></div>
+        </div>
+        <details><summary>${esc(T("advanced_prayer"))}</summary><div>
+          <div class="form-row">
+            <label class="field">${esc(T("latitude"))}<input type="number" step="0.0001" id="sLat" data-set="lat" value="${esc(s.lat)}"></label>
+            <label class="field">${esc(T("longitude"))}<input type="number" step="0.0001" id="sLng" data-set="lng" value="${esc(s.lng)}"></label>
+          </div>
+          <div class="form-row">
+            <label class="field">${esc(T("calculation"))}<select id="sMethod" data-set="method">${Object.entries(P.METHODS).map(([k, m]) => opt(k, s.method, m.name)).join("")}</select></label>
+            <label class="field">${esc(T("asr"))}<select data-set="asr">${opt(1, s.asr, T("asr_std"))}${opt(2, s.asr, T("asr_hanafi"))}</select></label>
+          </div>
+          <span class="mono-label muted">${esc(T("adjust_mosque"))}</span>
+          <div class="form-row">${P.PRAYERS.map(([k]) => `<label class="field">${esc(pName(k))}<input type="number" data-off="${k}" value="${esc(s.offsets?.[k] || 0)}"></label>`).join("")}</div>
+        </div></details>
+      </div>
+      <div class="section"><h3>${esc(T("reminders"))} · ${esc(T("sound"))}</h3>
+        <div class="form-row"><label class="field">${esc(T("remind_before"))}<select data-set="alertMin">${[0, 5, 10, 15, 20].map(m => opt(m, s.alertMin, m ? T("min", { n: m }) : T("off"))).join("")}</select></label></div>
+        ${chk("data-set", "prayerAlerts", s.prayerAlerts, T("notify_pray"))}
+        ${chk("data-set", "pauseForPrayer", s.pauseForPrayer, T("pause_prayer"))}
+        ${chk("data-athan", "on", s.athan.on, T("athan_on"))}
+        <div class="form-row">
+          <label class="field">${esc(T("athan_voice"))}<select data-athan="voice">${MZ_ATHANS.map((v, i) => opt(v, s.athan.voice, T("voice_n", { n: i + 1 }))).join("")}</select></label>
+          <div class="row"><button class="btn small" data-act="athan-preview">${esc(T("preview_athan"))}</button><button class="btn small ghost" data-act="athan-stop">${esc(T("stop_athan"))}</button></div>
+        </div>
+        <label class="field">${esc(T("volume"))}<input type="range" min="0.1" max="1" step="0.1" data-snd="volume" value="${esc(snd.volume)}"></label>
+        <span class="mono-label muted">${esc(T("athan_note"))}</span>
+      </div>
+      <div class="section"><h3>${esc(T("wird_settings"))}</h3>
+        ${chk("data-wird", "on", wd.on, T("wird_on"))}
+        <div class="form-row">
+          <label class="field">${esc(T("pages_goal"))}<input type="number" min="1" max="60" data-wird="goal" value="${esc(wd.goal)}"></label>
+          <label class="field">${esc(T("remind_at"))}<input type="time" data-wird="remindAt" value="${esc(wd.remindAt)}"></label>
+          <label class="field">${esc(T("path_days"))}<select data-wird="days">${[21, 30, 40].map(d => opt(d, wd.days, d)).join("")}</select></label>
+          <label class="field">${esc(T("current_page"))}<input type="number" min="1" max="604" id="wPage" value="${esc(wird.page)}"></label>
+        </div>
+        <button class="btn small" data-act="wird-restart" style="align-self:flex-start">${esc(T("restart_path"))}</button>
+      </div>
+      <div class="section"><h3>${esc(T("timer_minutes"))}</h3>
+        <div class="form-row">
+          <label class="field">${esc(T("focus"))}<input type="number" min="1" max="180" data-set="focus" value="${esc(s.focus)}"></label>
+          <label class="field">${esc(T("brk"))}<input type="number" min="1" max="60" data-set="short" value="${esc(s.short)}"></label>
+          <label class="field">${esc(T("long_break"))}<input type="number" min="1" max="90" data-set="long" value="${esc(s.long)}"></label>
+        </div>
+        ${chk("data-set", "autoStart", s.autoStart, T("auto_start"))}
+      </div>
+      <div class="section"><h3>${esc(T("verse_look"))}</h3>
+        <div class="form-row">
+          <label class="field">${esc(T("show"))}<select data-set="inspiration">${opt("quran", s.inspiration, T("sh_quran"))}${opt("reminders", s.inspiration, T("sh_reminders"))}${opt("both", s.inspiration, T("sh_both"))}</select></label>
+          <label class="field">${esc(T("translation"))}<select data-set="translation">${opt("en.sahih", s.translation, "English")}${opt("fr.hamidullah", s.translation, "Français")}${opt("none", s.translation, "العربية فقط")}</select></label>
+          <label class="field">${esc(T("reciter"))}<select data-set="reciter">${RECITERS.map(([id, n]) => opt(id, s.reciter, n)).join("")}</select></label>
+        </div>
+        <div class="form-row">
+          <label class="field">${esc(T("theme_label"))}<select data-set="theme">${opt("auto", s.theme, T("theme_auto"))}${opt("light", s.theme, T("theme_light"))}${opt("dark", s.theme, T("theme_dark"))}</select></label>
+          <label class="field">${esc(T("clock"))}<select data-set="clock24">${opt("true", s.clock24, T("h24"))}${opt("false", s.clock24, T("h12"))}</select></label>
+        </div>
+      </div>
+      <div class="section"><h3>${esc(T("your_data"))}</h3>
+        <p class="muted" style="margin:0;font-size:13px">${esc(T("data_note"))}</p>
+        <div class="row"><button class="btn small" data-act="export">${esc(T("export"))}</button><label class="btn small" style="cursor:pointer">${esc(T("import"))}<input type="file" id="importFile" accept="application/json" hidden></label></div>
+        <span class="mono-label muted">${esc(T("keys_help"))}</span>
+      </div>
+    </div></div></aside>`;
+  if (focus) setTimeout(() => { const el = $(focus); el?.scrollIntoView({ block: "start" }); $(".sp-name", el)?.focus(); }, 30);
+}
+function closeOverlay() {
+  const o = $("#overlay"); if (!o.children.length) return;
+  if (calm()) { o.innerHTML = ""; return; }
+  const kids = [...o.children]; o.classList.add("closing");
+  setTimeout(() => { kids.forEach(k => k.remove()); if (!o.children.length) { o.classList.remove("closing"); o.innerHTML = ""; } }, 180);
+}
+function settingChanged(key, raw) {
+  const s = S();
+  if (["lat", "lng", "focus", "short", "long", "alertMin", "asr"].includes(key)) { const v = Number(raw); if (!Number.isFinite(v)) return; s[key] = v; }
+  else if (key === "clock24") s.clock24 = raw === "true";
+  else if (typeof MZ_DEFAULTS.settings[key] === "boolean") s[key] = !!raw;
+  else s[key] = String(raw).slice(0, 60);
+  if (key === "city") { const c = P.CITIES.find(c => c[0] === raw); if (c) { s.lat = c[1]; s.lng = c[2]; s.method = c[3]; if ($("#sLat")) { $("#sLat").value = c[1]; $("#sLng").value = c[2]; $("#sMethod").value = c[3]; } } }
+  if (key === "theme") applyTheme();
+  save(); send({ type: "settings-changed" });
+  renderTop(); renderHero(); renderPomo();
+  if (["inspiration", "translation"].includes(key)) { player.data = null; loadVerse(player.n); }
+  if (key === "reciter") { stopAudio(); if (player.data) renderPlayer(); }
+}
+function widgetChanged(key, on) {
+  W()[key] = on; save(); applyLayout();
+  ({ links: renderLinks, mixes: renderMixes, verse: () => loadVerse(), timer: renderPomo, today: renderToday, youtube: renderYt, wird: renderWird })[key]?.();
+}
+function setLang(l) { S().lang = l; save(); applyLang(); renderAll(); if (player.data) renderPlayer(); else loadVerse(); openSettings(); }
+function locate(onDone) {
+  if (!navigator.geolocation) { toast(T("location_na")); return; }
+  navigator.geolocation.getCurrentPosition(pos => {
+    const lat = +pos.coords.latitude.toFixed(4), lng = +pos.coords.longitude.toFixed(4);
+    let best = null, bd = Infinity;
+    for (const c of P.CITIES) { const d = Math.hypot(c[1] - lat, (c[2] - lng) * Math.cos(lat * Math.PI / 180)); if (d < bd) { bd = d; best = c; } }
+    const s = S(); s.lat = lat; s.lng = lng; s.city = "My location"; if (best && bd < 12) s.method = best[3];
+    save(); send({ type: "settings-changed" }); renderHero(); toast(T("location_set")); onDone?.();
+  }, () => toast(T("location_failed")), { timeout: 10000 });
+}
+
+// ---------- import / export ----------
+const cleanColor = c => (COLORS.includes(c) ? c : "coral");
+function mergeSetup(d) {
+  let p = 0, i = 0, l = 0;
+  for (const raw of d.spaces || []) {
+    const id = String(raw.id || "").replace(/[^\w-]/g, "").slice(0, 24); if (!id) continue;
+    if (!mz.sp[id]) { mz.spaces.push({ id, name: String(raw.name || id).slice(0, 24), emoji: String(raw.emoji || "•").slice(0, 2), color: cleanColor(raw.color) }); mz.sp[id] = MZ_EMPTY_SPACE(); }
+    const src = d.sp?.[id] || {}, dst = mz.sp[id];
+    for (const x of src.links || []) { const url = fixUrl(x.url); if (url && !dst.links.some(y => y.url === url)) { dst.links.push({ id: newId(), title: String(x.title || "").slice(0, 30), url }); l++; } }
+    for (const x of src.projects || []) {
+      const name = String(x.name || "").slice(0, 40); if (!name || dst.projects.some(y => y.name === name)) continue;
+      const links = (x.links || []).map(k => ({ id: newId(), label: String(k.label || "").slice(0, 30), url: fixUrl(k.url) })).filter(k => k.url);
+      dst.projects.push({ id: newId(), name, desc: String(x.desc || "").slice(0, 140), color: cleanColor(x.color), status: ["active", "paused", "done"].includes(x.status) ? x.status : "active", pinned: !!x.pinned, links, notes: String(x.notes || "").slice(0, 5000), lastOpen: 0, created: Date.now() }); p++;
+    }
+    for (const x of src.mixes || []) {
+      const name = String(x.name || "").slice(0, 32); if (!name || dst.mixes.some(y => y.name === name)) continue;
+      const links = (x.links || []).map(k => ({ id: newId(), label: String(k.label || "").slice(0, 30), url: fixUrl(k.url) })).filter(k => k.url).slice(0, 12);
+      dst.mixes.push({ id: newId(), name, emoji: String(x.emoji || "⚡").slice(0, 2), color: cleanColor(x.color), links, at: /^\d\d:\d\d$/.test(x.at || "") ? x.at : "", days: (x.days || []).filter(n => Number.isInteger(n) && n >= 0 && n < 7), lastPlay: 0 });
+    }
+    for (const x of src.ideas || []) {
+      const title = String(x.title || "").slice(0, 140); if (!title || dst.ideas.some(y => y.title === title)) continue;
+      const projectId = x.project ? dst.projects.find(y => y.name === x.project)?.id || "" : "";
+      dst.ideas.push({ id: newId(), title, tag: TAGS[x.tag] ? x.tag : "Idea", col: COLS.includes(x.col) ? x.col : "ideas", link: fixUrl(x.link), notes: String(x.notes || "").slice(0, 5000), project: projectId, created: Date.now() + i }); i++;
+    }
+  }
+  save(); renderAll(); toast(T("setup_imported", { p, i, l }));
+}
+
+// ---------- onboarding ----------
+function showOnboarding() {
+  $("#overlay").classList.remove("closing"), $("#overlay").innerHTML = `<div class="onboard"><form class="card" data-form="onboard">
+    <span class="sticker s-yellow tilt corner">NEW</span>
+    <div class="seg" role="group">${[["en", "English"], ["fr", "Français"], ["ar", "العربية"]].map(([v, l]) => `<button type="button" data-act="ob-lang" data-lang="${v}" aria-pressed="${S().lang === v}">${l}</button>`).join("")}</div>
+    <h2>${esc(T("ob_title"))}</h2>
+    <p class="muted" style="margin:0">${esc(T("ob_text"))}</p>
+    <label class="field">${esc(T("ob_name"))}<input type="text" id="obName" maxlength="30" value="${esc(S().name)}"></label>
+    <label class="field">${esc(T("ob_city"))}<select id="obCity">${cityOptions(S().city)}</select></label>
+    <button type="button" class="btn" data-act="ob-locate">${esc(T("ob_locate"))}</button>
+    <button class="btn primary big">${esc(T("ob_start"))}</button>
+  </form></div>`;
+  setTimeout(() => $("#obName")?.focus(), 50);
+}
+
+// ---------- render & tick ----------
+function renderAll() { applyLayout(); renderTop(); renderSubbar(); renderHero(); renderWird(); renderPomo(); renderYt(); renderView(); tick(); }
+let lastMin = -1, lastDay = "";
+function tick() {
+  const now = new Date();
+  const clk = `<bdi>${fmt(now)}</bdi>${S().clock24 ? "" : `<small>${ampm(now)}</small>`}`;
+  if ($("#clock").innerHTML !== clk) { $("#clock").innerHTML = clk; if (lastMin !== -1) flash("#clock", "tick"); }
+  updatePomoLive();
+  if (pomo.status === "running" && pomo.endsAt <= Date.now() && !EXT) localWorker({ type: "pomo-skip" });
+  if (now.getMinutes() !== lastMin) {
+    lastMin = now.getMinutes();
+    renderTop(); renderHero();
+    if (mzDayKey() !== lastDay) { if (lastDay) { player.data = null; player.n = 0; loadVerse(); renderWird(); } lastDay = mzDayKey(); }
+  }
+}
+
+// ---------- events ----------
+const A = {
+  settings: () => openSettings(), close: closeOverlay,
+  view: el => setView(el.dataset.id),
+  space: el => setSpace(el.dataset.id),
+  "space-new": () => { A["space-add"](); },
+  "space-add": () => { const id = "s" + newId().slice(0, 6); mz.spaces.push({ id, name: T("space_add"), emoji: "✨", color: COLORS[mz.spaces.length % COLORS.length] }); mz.sp[id] = MZ_EMPTY_SPACE(); S().space = id; save(); renderSubbar(); renderView(); openSettings("#spacesSection"); },
+  "space-del": el => {
+    const sp = mz.spaces.find(s => s.id === el.dataset.id); if (!sp || mz.spaces.length < 2) return;
+    if (!confirm(T("delete_space_q", { name: sp.name }))) return;
+    mz.spaces = mz.spaces.filter(s => s.id !== sp.id); delete mz.sp[sp.id];
+    if (S().space === sp.id) S().space = mz.spaces[0].id;
+    save(); renderSubbar(); renderView(); openSettings("#spacesSection");
+  },
+  lang: el => setLang(el.dataset.lang),
+  "ob-lang": el => { S().lang = el.dataset.lang; S().name = $("#obName")?.value || S().name; applyLang(); renderAll(); showOnboarding(); },
+  tab: el => { todayTab = el.dataset.tab; renderToday(); (todayTab === "notes" ? $("#notesArea") : $("#taskInput"))?.focus(); },
+  pray: el => togglePrayed(el.dataset.key),
+  "verse-play": playAyah,
+  "ayah-prev": async () => { const was = player.audio && !player.audio.paused; stopAudio(); await loadVerse(player.n - 1); if (was) playAyah(); },
+  "ayah-next": async () => { const was = player.audio && !player.audio.paused; stopAudio(); await loadVerse(player.n + 1); if (was) playAyah(); },
+  "ayah-loop": el => { player.loop = el.checked; },
+  "verse-copy": async () => { const v = player.data; if (!v) return; try { await navigator.clipboard.writeText(`${v.ar}\n\n${v.tr}\n— ${v.surahEn} ${v.surahNum}:${v.ayah}`); toast(T("verse_copied")); } catch { toast(T("copy_failed")); } },
+  "reminder-next": () => { reminderShift++; renderReminder(); },
+  "wird-log": el => logPages(Number(el.dataset.n)),
+  "wird-restart": () => { wird.start = mzDayKey(); saveWird(); renderWird(); toast(T("path_restarted")); },
+  "athan-preview": () => (EXT ? send({ type: "athan-play" }) : MZSound?.athan(mzAthanUrl(S().athan.voice), S().sound.volume)),
+  "athan-stop": () => (EXT ? send({ type: "athan-stop" }) : MZSound?.stopAthan()),
+  "pomo-start": () => send({ type: "pomo-start", task: $("#pomoTask")?.value || "" }),
+  "pomo-pause": () => send({ type: "pomo-pause" }), "pomo-reset": () => send({ type: "pomo-reset" }), "pomo-skip": () => send({ type: "pomo-skip" }),
+  "pomo-mode": el => send({ type: "pomo-mode", mode: el.dataset.mode }),
+  "task-del": el => { SP().tasks = SP().tasks.filter(t => t.id !== el.dataset.id); save(); renderToday(); },
+  "tasks-clear": () => { SP().tasks = SP().tasks.filter(t => !t.done); save(); renderToday(); },
+  "link-add": () => { addingLink = !addingLink; renderLinks(); $("#linkTitle")?.focus(); },
+  "link-del": el => { SP().links = SP().links.filter(l => l.id !== el.dataset.id); save(); renderLinks(); },
+  "mix-play": el => playMix(el.dataset.id), "mix-edit": el => openMix(el.dataset.id), "mix-new": openMixPicker,
+  "mix-tpl": el => { const t = MZ_MIX_TEMPLATES[Number(el.dataset.i)]; openMix("", t ? { ...t, links: t.links.map(l => ({ ...l })) } : null); },
+  "mix-del": el => { const m = SP().mixes.find(x => x.id === el.dataset.id); if (!m || !confirm(T("delete_mix_q", { name: m.name }))) return; SP().mixes = SP().mixes.filter(x => x.id !== m.id); save(); closeOverlay(); renderMixes(); },
+  "cal-day": el => { selDay = el.dataset.day; noteQ = ""; renderJournal(); },
+  "cal-prev": () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderJournal(); },
+  "cal-next": () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderJournal(); },
+  "cal-today": () => { selDay = mzDayKey(); calMonth = null; noteQ = ""; renderJournal(); },
+  "shot-open": el => openShot(el.dataset.id),
+  zoom: el => el.closest(".lb-frame").classList.toggle("zoomed"),
+  "note-del": el => { if (!confirm(T("delete_note_q"))) return; const id = el.dataset.id; notes = notes.filter(n => n.id !== id); saveNotes(); store.remove(`shot:${id}`); renderSubbar(); renderJournal(); },
+  "proj-new": () => openProject(""), "proj-edit": el => openProject(el.dataset.id),
+  "proj-pin": el => { const p = SP().projects.find(x => x.id === el.dataset.id); if (p) { p.pinned = !p.pinned; save(); renderProjects(); } },
+  "proj-del": el => { const p = SP().projects.find(x => x.id === el.dataset.id); if (!p || !confirm(T("delete_project_q", { name: p.name }))) return; SP().projects = SP().projects.filter(x => x.id !== p.id); save(); closeOverlay(); renderSubbar(); renderView(); },
+  "proj-open-all": el => {
+    const p = SP().projects.find(x => x.id === el.dataset.id); if (!p) return;
+    touchProject(p.id);
+    if (EXT) p.links.forEach((l, i) => chrome.tabs.create({ url: l.url, active: i === 0 })); else p.links.forEach(l => window.open(l.url, "_blank", "noopener"));
+  },
+  "lrow-add": () => { $("#lrows").insertAdjacentHTML("beforeend", linkRow()); $$("#lrows .l-label").at(-1).focus(); },
+  "lrow-del": el => el.closest(".lrow").remove(),
+  "idea-open": el => openIdea(el.dataset.id),
+  "idea-del": el => { if (!confirm(T("delete_idea_q"))) return; SP().ideas = SP().ideas.filter(x => x.id !== el.dataset.id); save(); closeOverlay(); renderSubbar(); renderIdeas(); },
+  "yt-track": el => send({ type: "yt-track", list: el.dataset.id }), "yt-dismiss": el => send({ type: "yt-dismiss", list: el.dataset.id }), "yt-remove": el => send({ type: "yt-remove", list: el.dataset.id }),
+  locate: () => locate(() => { if ($(".drawer")) openSettings(); }),
+  "ob-locate": () => locate(() => { const sel = $("#obCity"); if (sel) sel.innerHTML = cityOptions("My location"); }),
+  export: () => {
+    const blob = new Blob([JSON.stringify({ app: "waqt", version: 5, mz, yt, stats, prayed, wird, notes }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `waqt-backup-${mzDayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  },
+};
+document.addEventListener("click", e => {
+  const projLink = e.target.closest("a[data-proj]"); if (projLink) touchProject(projLink.dataset.proj);
+  if (e.target.closest("a[href]") && !e.target.closest("[data-act]")?.matches("a")) { if (!e.target.closest(".idea")) return; e.stopPropagation(); return; }
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const fn = A[el.dataset.act]; if (!fn) return;
+  if (el.type !== "checkbox") e.preventDefault(); fn(el);
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { if ($("#overlay").innerHTML && !$(".onboard")) closeOverlay(); else if (addingLink) { addingLink = false; renderLinks(); } return; }
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
+  if (e.key === "Enter" && document.activeElement?.classList.contains("idea")) { openIdea(document.activeElement.dataset.id); return; }
+  if (typing || $("#overlay").innerHTML) return;
+  if (e.altKey && /^Digit[1-9]$/.test(e.code)) { const sp = mz.spaces[Number(e.code.slice(5)) - 1]; if (sp) { e.preventDefault(); setSpace(sp.id); } return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "/") { e.preventDefault(); $("#q").focus(); }
+  const v = { t: "today", p: "projects", i: "ideas", j: "journal" }[e.key.toLowerCase()]; if (v) setView(v);
+});
+document.addEventListener("submit", e => {
+  const f = e.target.closest("form[data-form]"); if (!f) return; e.preventDefault();
+  const k = f.dataset.form, sp = SP();
+  if (k === "task") { const v = $("#taskInput").value.trim(); if (!v) return; fresh = newId(); sp.tasks.push({ id: fresh, text: v.slice(0, 200), done: false, created: Date.now() }); save(); renderToday(); $("#taskInput").focus(); }
+  if (k === "link") { const url = fixUrl($("#linkUrl").value), title = $("#linkTitle").value.trim(); if (!url) { toast(T("bad_url")); return; } fresh = newId(); sp.links.push({ id: fresh, title: title.slice(0, 30), url }); addingLink = false; save(); renderLinks(); }
+  if (k === "project") saveProject(f);
+  if (k === "mix") saveMix(f);
+  if (k === "jnote") {
+    const v = $("#jnoteInput").value.trim(); if (!v) return;
+    const [y, m, d] = selDay.split("-").map(Number), at = selDay === mzDayKey() ? Date.now() : new Date(y, m - 1, d, 12).getTime();
+    fresh = newId(); notes.push({ id: fresh, at, text: v.slice(0, 4000), url: "", title: "", space: SPACE().id, shot: false });
+    saveNotes(); renderSubbar(); renderJournal(); $("#jnoteInput")?.focus();
+  }
+  if (k === "idea") { const v = $("#ideaInput").value.trim(); if (!v) return; fresh = newId(); sp.ideas.push({ id: fresh, title: v.slice(0, 140), tag: "Idea", col: "ideas", link: "", notes: "", project: "", created: Date.now(), order: -Date.now() }); save(); renderSubbar(); renderIdeas(); $("#ideaInput").focus(); }
+  if (k === "idea-edit") {
+    const i = sp.ideas.find(x => x.id === f.dataset.id); if (!i) return;
+    Object.assign(i, { title: $("#iTitle").value.trim().slice(0, 140) || i.title, tag: $("#iTag").value, col: $("#iCol").value, project: $("#iProj").value, link: fixUrl($("#iLink").value), notes: $("#iNotes").value.slice(0, 5000) });
+    save(); closeOverlay(); renderIdeas();
+  }
+  if (k === "yt") {
+    let list = null; try { list = new URL($("#ytUrl").value.trim()).searchParams.get("list"); } catch {}
+    if (!list || !/^[\w-]+$/.test(list)) { toast(T("yt_bad")); return; }
+    send({ type: "yt-add", list }); $("#ytUrl").value = ""; toast(T("yt_added"));
+  }
+  if (k === "onboard") {
+    const s = S(); s.name = $("#obName").value.trim().slice(0, 30);
+    const c = P.CITIES.find(x => x[0] === $("#obCity").value);
+    if (c) { s.city = c[0]; s.lat = c[1]; s.lng = c[2]; s.method = c[3]; }
+    s.setup = true; save(); send({ type: "settings-changed" }); closeOverlay(); renderAll();
+  }
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.task) { const task = SP().tasks.find(x => x.id === t.dataset.task); if (task) { task.done = t.checked; save(); renderToday(); } }
+  else if (t.dataset.widget) widgetChanged(t.dataset.widget, t.checked);
+  else if (t.dataset.set) settingChanged(t.dataset.set, t.type === "checkbox" ? t.checked : t.value);
+  else if (t.dataset.off) { (S().offsets ||= {})[t.dataset.off] = Number(t.value) || 0; save(); send({ type: "settings-changed" }); renderHero(); }
+  else if (t.dataset.wird) { const w = S().wird, k = t.dataset.wird; w[k] = t.type === "checkbox" ? t.checked : k === "remindAt" ? t.value : Number(t.value) || w[k]; save(); send({ type: "settings-changed" }); renderWird(); }
+  else if (t.dataset.athan) { const a = S().athan; a[t.dataset.athan] = t.type === "checkbox" ? t.checked : t.value; save(); }
+  else if (t.dataset.snd) { const sn = S().sound; sn[t.dataset.snd] = t.type === "checkbox" ? t.checked : Number(t.value); save(); send({ type: "settings-changed" }); if (player.audio) player.audio.volume = Number(sn.volume); }
+  else if (t.id === "wPage") { wird.page = Math.min(604, Math.max(1, Number(t.value) || 1)); saveWird(); renderWird(); }
+  else if (t.id === "ambient") { S().sound.ambient = t.value; save(); if (EXT) send({ type: "settings-changed" }); else MZSound?.ambient(pomo.status === "running" && pomo.mode === "focus" ? t.value : "off", S().sound.volume); }
+  else if (t.closest(".space-row")) {
+    const row = t.closest(".space-row"), sp = mz.spaces.find(s => s.id === row.dataset.space); if (!sp) return;
+    sp.emoji = $(".sp-emoji", row).value.slice(0, 2) || "•"; sp.name = $(".sp-name", row).value.trim().slice(0, 24) || sp.name; sp.color = $(".sp-color", row).value;
+    save(); renderSubbar(); if (S().view !== "today") renderView();
+  }
+  else if (t.id === "pomoTask") send({ type: "pomo-task", task: t.value });
+  else if (t.id === "importFile" && t.files?.[0]) {
+    t.files[0].text().then(txt => {
+      const d = JSON.parse(txt); if (!["waqt", "mizan-tab"].includes(d.app)) throw new Error();
+      if (d.kind === "setup") { closeOverlay(); mergeSetup(d); return; }
+      if (!d.mz) throw new Error();
+      mz = normalize(d.mz); save();
+      for (const k of ["yt", "stats", "prayed", "wird", "notes"]) if (d[k]) store.set({ [k]: d[k] });
+      if (Array.isArray(d.notes)) notes = d.notes.map(n => ({ ...n, shot: false }));
+      if (d.yt) yt = d.yt; if (d.stats) stats = d.stats; if (d.prayed) prayed = d.prayed; if (d.wird) wird = { ...MZ_WIRD, ...d.wird };
+      applyTheme(); applyLang(); closeOverlay(); renderAll(); loadVerse(); send({ type: "settings-changed" }); toast(T("restored"));
+    }).catch(() => toast(T("bad_backup")));
+  }
+});
+let notesT;
+document.addEventListener("input", e => {
+  if (e.target.id === "jq") { noteQ = e.target.value; const pos = e.target.selectionStart; renderJournal(); const q = $("#jq"); q.focus(); q.setSelectionRange(pos, pos); return; }
+  if (e.target.id !== "notesArea") return;
+  SP().notes = e.target.value.slice(0, 20000);
+  clearTimeout(notesT); notesT = setTimeout(save, 400);
+});
+$("#search").addEventListener("submit", e => {
+  e.preventDefault(); const q = $("#q").value.trim(); if (!q) return;
+  if (EXT && chrome.search?.query) chrome.search.query({ text: q, disposition: "CURRENT_TAB" });
+  else location.href = "https://www.google.com/search?q=" + encodeURIComponent(q);
+});
+$("#settingsBtn").addEventListener("click", () => openSettings());
+$("#zenBtn").addEventListener("click", () => { S().zen = !S().zen; save(); applyLayout(); toast(T(S().zen ? "zen_on" : "zen_off")); });
+$("#themeBtn").addEventListener("click", () => {
+  const order = ["auto", "light", "dark"], next = order[(order.indexOf(S().theme) + 1) % 3];
+  vt(() => { S().theme = next; applyTheme(); }); save(); toast(next === "auto" ? T("theme_auto_t") : T("theme_t", { t: T("theme_" + next) }));
+});
+
+// ---------- boot ----------
+(async () => {
+  const r = await store.get(["mz", "pomo", "yt", "stats", "verse", "prayed", "wird", "notes"]);
+  notes = Array.isArray(r.notes) ? r.notes : [];
+  mz = normalize(r.mz);
+  pomo = { ...MZ_POMO, ...(r.pomo || {}) }; yt = r.yt || {}; stats = r.stats || {}; prayed = r.prayed || {};
+  wird = { ...MZ_WIRD, ...(r.wird || {}) }; verse = r.verse || null;
+  applyTheme(); applyLang(); renderAll(); enter(); loadVerse();
+  if (!S().setup) showOnboarding();
+  if (EXT) chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== "local") return;
+    if (ch.pomo) { pomo = { ...MZ_POMO, ...(ch.pomo.newValue || {}) }; if (document.activeElement?.id !== "pomoTask") renderPomo(); else updatePomoLive(); }
+    if (ch.yt) { yt = ch.yt.newValue || {}; renderYt(); }
+    if (ch.stats) { stats = ch.stats.newValue || {}; renderPomo(); }
+    if (ch.prayed) { prayed = ch.prayed.newValue || {}; renderHero(); renderWird(); }
+    if (ch.notes) { notes = ch.notes.newValue || []; renderSubbar(); if (S().view === "journal" && !$("#overlay").children.length && document.activeElement?.id !== "jq") renderJournal(); }
+    if (ch.wird) { wird = { ...MZ_WIRD, ...(ch.wird.newValue || {}) }; renderWird(); }
+    if (ch.mz && ch.mz.newValue && ch.mz.newValue._w !== myWrite) {
+      mz = normalize(ch.mz.newValue);
+      applyTheme(); applyLang(); applyLayout(); renderTop(); renderSubbar(); renderHero(); renderWird();
+      if (!["notesArea", "taskInput", "ideaInput"].includes(document.activeElement?.id) && !$("#overlay").innerHTML) renderView();
+    }
+  });
+  setInterval(tick, 1000);
+})();
