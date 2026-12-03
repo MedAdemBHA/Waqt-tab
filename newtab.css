@@ -809,3 +809,33 @@ body.zen .mix-info, body.zen .mix-new { display: none; }
 
 /* The date keeps the header font whatever its language. */
 #date bdi { font-family: inherit; }
+
+/* ---------- timer island: an always-on pill in a bottom corner that grows into the panel ---------- */
+.side-drawer, .side-drawer.right, .side-drawer.left { top: auto; bottom: 22px; width: auto; clip-path: none !important; opacity: 1; pointer-events: auto;
+  border-radius: 999px; transition: box-shadow .3s var(--ease); box-shadow: 0 10px 30px rgba(0,0,0,.28); }
+.side-drawer.right { transform-origin: bottom right; }
+.side-drawer.left { transform-origin: bottom left; }
+.side-drawer[hidden] { display: none; }
+.side-drawer.open { width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 44px); overflow: auto; border-radius: 32px; box-shadow: 0 24px 60px rgba(0,0,0,.4); scrollbar-width: none; }
+.side-drawer:not(.open) > header, .side-drawer:not(.open) > .side-drawer-body { display: none; }
+.side-drawer.open .island-mini { display: none; }
+.island-mini { display: flex; align-items: center; gap: 10px; padding: 6px 18px 6px 6px; background: none; border: 0; color: #f1ede4; cursor: pointer; font: inherit; border-radius: 999px; animation: im-in .3s .12s var(--ease) both; }
+:root[dir="rtl"] .island-mini { padding: 6px 6px 6px 18px; }
+@keyframes im-in { from { opacity: 0; } }
+.island-mini:hover .im-ring { transform: scale(1.06); }
+.island-mini:focus-visible { outline: 2px solid var(--lilac); outline-offset: 2px; }
+.im-ring { position: relative; width: 36px; height: 36px; flex: none; transition: transform .2s var(--ease); }
+.im-ring svg:first-child { width: 36px; height: 36px; transform: rotate(-90deg); }
+.im-ring circle { fill: none; stroke-width: 3; }
+.im-ring .t { stroke: #2e2e38; }
+.im-ring .b { stroke: #8b7cf6; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.side-drawer.on-break .im-ring .b { stroke: #2fbf71; }
+.im-ic { position: absolute; inset: 9px; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.side-drawer.running .im-ic { animation: pulse-soft 2s var(--ease) infinite; }
+.im-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.im-txt b { font: 700 16px var(--f-mono); direction: ltr; letter-spacing: .02em; }
+.im-txt small { font-size: 11px; color: #9a968d; white-space: nowrap; }
+.side-drawer.paused .im-txt b { opacity: .6; }
+.chime-btn { font-size: 14px; }
+.side-drawer .pomo .chime-btn { background: var(--surface); border-color: transparent; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .island-mini { animation: none; } }

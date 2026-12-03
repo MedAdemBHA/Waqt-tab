@@ -298,3 +298,7 @@ Object.assign(MZ_I18N.ar, { timer_side: "يفتح المؤقت من", side_right
 Object.assign(MZ_I18N.en, { date_lang: "Date language", dl_auto: "Same as the page" });
 Object.assign(MZ_I18N.fr, { date_lang: "Langue de la date", dl_auto: "Comme la page" });
 Object.assign(MZ_I18N.ar, { date_lang: "لغة التاريخ", dl_auto: "مثل لغة الصفحة" });
+
+Object.assign(MZ_I18N.en, { chime: "Bell when a session ends" });
+Object.assign(MZ_I18N.fr, { chime: "Cloche à la fin d'une session" });
+Object.assign(MZ_I18N.ar, { chime: "جرس عند انتهاء الجلسة" });

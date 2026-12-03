@@ -60,7 +60,8 @@
   <section class="view" id="v-ideas" hidden></section>
   <section class="view" id="v-journal" hidden></section>
 </div>
-<aside class="side-drawer" id="timerDrawer" aria-hidden="true" aria-labelledby="timerTitle">
+<aside class="side-drawer" id="timerDrawer" aria-labelledby="timerTitle">
+  <button class="island-mini" id="islandMini" data-act="timer-open" aria-expanded="false"><span class="im-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="t" cx="18" cy="18" r="15"/><circle class="b" id="imBar" cx="18" cy="18" r="15"/></svg><svg class="im-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg></span><span class="im-txt"><b id="imTime">25:00</b><small id="imMode"></small></span></button>
   <header><h2 id="timerTitle">Focus</h2><button class="icon-btn" data-act="timer-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
   <div class="side-drawer-body" id="timerDock"></div>
 </aside>

@@ -42,6 +42,7 @@ async function toSound(msg) {
   if (!chrome.offscreen && globalThis.MZSound) {
     if (msg.type === "athan") MZSound.athan(msg.url, msg.volume); else if (msg.type === "athan-stop") MZSound.stopAthan();
     else if (msg.type === "ambient") MZSound.ambient(msg.kind, msg.volume);
+    else if (msg.type === "chime") MZSound.chime(msg.kind, msg.volume);
     return { ambient: MZSound.playing(), athan: MZSound.athanPlaying() };
   }
   if (!(await ensureOffscreen())) return null;
@@ -111,6 +112,7 @@ async function finishPomo(skipped) {
   }
   pomo.mode = was === "focus" ? (pomo.cycle % (Number(s.longEvery) || 4) === 0 ? "long" : "short") : "focus";
   pomo.status = "idle"; pomo.remaining = 0; pomo.endsAt = 0;
+  if (!skipped && s.sound?.chime !== false) toSound({ type: "chime", kind: was === "focus" ? "focus" : "break", volume: s.sound?.volume });
   if (!skipped && was === "focus") {
     const brk = pomo.mode === "long" ? `${minutesFor("long", s)}-minute long break` : `${minutesFor("short", s)}-minute break`;
     notify("pomo|focus", {

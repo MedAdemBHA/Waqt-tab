@@ -51,7 +51,22 @@
     gain.gain.setTargetAtTime(Math.max(0, Math.min(1, Number(volume) || 0.7)) * 0.5, c.currentTime, 1.2);
     amb = { kind, gain, nodes };
   }
-  root.MZSound = { athan, stopAthan, ambient, playing: () => amb?.kind || "off", athanPlaying: () => !!athanEl };
+  // A soft bell: three rising notes when focus ends, two falling ones when a break ends.
+  function chime(kind = "focus", volume = 0.8) {
+    const c = ac(); c.resume();
+    const v = Math.max(0.05, Math.min(1, Number(volume) || 0.8)) * 0.35;
+    const notes = kind === "focus" ? [784, 988, 1175] : [988, 784];
+    notes.forEach((f, i) => {
+      const t = c.currentTime + 0.05 + i * 0.32;
+      for (const [mul, amp] of [[1, 1], [2.76, 0.18], [5.4, 0.06]]) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = "sine"; o.frequency.value = f * mul;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * amp, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+        o.connect(g).connect(c.destination); o.start(t); o.stop(t + 1.9);
+      }
+    });
+  }
+  root.MZSound = { athan, stopAthan, ambient, chime, playing: () => amb?.kind || "off", athanPlaying: () => !!athanEl };
   // In the offscreen page, take orders from the worker.
   if (root.chrome?.runtime?.onMessage && /sound\.html$/.test(root.location?.pathname || "")) {
     chrome.runtime.onMessage.addListener((msg, _s, reply) => {
@@ -59,6 +74,7 @@
       if (msg.type === "athan") { athan(msg.url, msg.volume); reply({}); }
       else if (msg.type === "athan-stop") { stopAthan(); reply({}); }
       else if (msg.type === "ambient") { ambient(msg.kind, msg.volume); reply({}); }
+      else if (msg.type === "chime") { chime(msg.kind, msg.volume); reply({}); }
       else if (msg.type === "status") reply({ ambient: amb?.kind || "off", athan: !!athanEl && !athanEl.paused });
     });
   }

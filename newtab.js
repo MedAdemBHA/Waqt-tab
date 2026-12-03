@@ -185,7 +185,7 @@ function applyLayout() {
   const main = $(".col-main"), side = $(".col-side"), shown = id => (!CARD_WIDGET[id] || w[CARD_WIDGET[id]]) && (!S().zen || ZEN_CARDS.includes(id));
   const docked = S().timerDock !== "page" && !S().zen; // the simple view shows the timer in the page
   if (docked) { const ps = slotFor("pomo"); if (ps && ps.parentElement !== $("#timerDock")) $("#timerDock").append(ps); if (ps) { ps.hidden = false; ps.classList.remove("is-off"); } }
-  $("#timerBtn").hidden = !docked || !w.timer;
+  $("#timerBtn").hidden = true; $("#timerDrawer").hidden = !docked || !w.timer; // the island pill is always on screen
   $("#timerDrawer").classList.toggle("left", S().timerSide === "left"); $("#timerDrawer").classList.toggle("right", S().timerSide !== "left");
   for (const [col, ids] of [[main, L.main], [side, L.side]]) for (const id of ids) {
     if (id === "pomo" && docked) continue;
@@ -223,10 +223,17 @@ document.addEventListener("pointerdown", e => {
   const d = $("#timerDrawer"); if (!d?.classList.contains("open")) return;
   if (!d.contains(e.target) && !e.target.closest("#timerBtn, .dd-menu")) timerDrawer(false);
 }, true);
+// The island grows out of its corner and shrinks back into it.
 function timerDrawer(open) {
   const d = $("#timerDrawer"), on = open ?? !d.classList.contains("open");
-  d.classList.toggle("open", on); d.setAttribute("aria-hidden", String(!on));
-  $("#timerBtn").setAttribute("aria-expanded", String(on));
+  if (on === d.classList.contains("open")) return;
+  const first = d.getBoundingClientRect();
+  d.classList.toggle("open", on);
+  $("#islandMini").setAttribute("aria-expanded", String(on));
+  const last = d.getBoundingClientRect();
+  if (first.width && last.width && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+    d.animate([{ transform: `scale(${first.width / last.width}, ${first.height / last.height})` }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(.2, 1.25, .35, 1)" });
+  if (!on) setTimeout(() => $("#islandMini")?.focus({ preventScroll: true }), 50);
   $("#timerTitle").textContent = T("card_pomo");
   d.classList.toggle("left", S().timerSide === "left"); d.classList.toggle("right", S().timerSide !== "left");
   if (on) setTimeout(() => $("#timerDrawer .pomo button, #timerDrawer button")?.focus(), 250);
@@ -493,7 +500,8 @@ function renderPomo() {
         </div>
         <div class="row" style="justify-content:space-between">
           <div class="cycles" title="${esc(T("until_long", { n: every - filled }))}">${Array.from({ length: every }, (_, i) => `<i class="${i < filled ? "on" : ""}"></i>`).join("")}</div>
-          <select id="ambient" class="mini-select" aria-label="${esc(T("focus_sound"))}" title="${esc(T("focus_sound"))}">${["off", "rain", "waves", "brown"].map(v => `<option value="${v}" ${s.sound.ambient === v ? "selected" : ""}>${esc(T("snd_" + v))}</option>`).join("")}</select>
+          <span class="row" style="gap:6px"><button class="icon-btn small chime-btn" data-act="pomo-chime" aria-pressed="${s.sound.chime !== false}" title="${esc(T("chime"))}" aria-label="${esc(T("chime"))}">${s.sound.chime !== false ? "🔔" : "🔕"}</button>
+          <select id="ambient" class="mini-select" aria-label="${esc(T("focus_sound"))}" title="${esc(T("focus_sound"))}">${["off", "rain", "waves", "brown"].map(v => `<option value="${v}" ${s.sound.ambient === v ? "selected" : ""}>${esc(T("snd_" + v))}</option>`).join("")}</select></span>
         </div>
       </div>
     </div>
@@ -503,6 +511,13 @@ function renderPomo() {
 function updatePomoLive() {
   const left = pomoLeft(), total = minutesFor(pomo.mode) * 60000;
   const t = $("#pomoTime"); if (t) t.textContent = mmss(left);
+  const im = $("#imTime"); if (im) {
+    const st = pomo.status, d = $("#timerDrawer");
+    im.textContent = mmss(left);
+    $("#imMode").textContent = ({ focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode] || "") + (st === "paused" ? ` · ${T("paused")}` : "");
+    const C = 2 * Math.PI * 15; $("#imBar").style.strokeDasharray = C; $("#imBar").style.strokeDashoffset = String(C * (left / total));
+    d.classList.toggle("running", st === "running"); d.classList.toggle("paused", st === "paused"); d.classList.toggle("on-break", pomo.mode !== "focus");
+  }
   const tb = $("#timerBadge"); if (tb) { const run = pomo.status === "running" || pomo.status === "paused"; tb.hidden = !run; if (run) tb.textContent = mmss(left); $("#timerBtn").classList.toggle("running", pomo.status === "running"); }
   const bar = $("#ringBar"); if (bar) bar.setAttribute("stroke-dashoffset", String(CIRC * (1 - Math.min(1, left / total))));
   document.title = pomo.status === "running" ? `${mmss(left)} · ${pomo.mode === "focus" ? T("focus") : T("brk")}` : "New Tab";
@@ -1137,6 +1152,7 @@ const A = {
   },
   "athan-stop": () => { MZSound?.stopAthan(); if (EXT) send({ type: "athan-stop" }); },
   "pomo-start": () => send({ type: "pomo-start", task: $("#pomoTask")?.value || "" }),
+  "pomo-chime": () => { S().sound.chime = S().sound.chime === false; save(); renderPomo(); if (S().sound.chime) globalThis.MZSound?.chime("focus", S().sound.volume); },
   "pomo-pause": () => send({ type: "pomo-pause" }), "pomo-reset": () => send({ type: "pomo-reset" }), "pomo-skip": () => send({ type: "pomo-skip" }),
   "pomo-mode": el => send({ type: "pomo-mode", mode: el.dataset.mode }),
   "task-del": el => { SP().tasks = SP().tasks.filter(t => t.id !== el.dataset.id); save(); renderToday(); },
