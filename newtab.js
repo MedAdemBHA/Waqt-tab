@@ -433,6 +433,28 @@ function renderPlayer() { // the verse as a mushaf page: surah band, details, wh
     </footer>`;
   updateProgress();
   if (verseFs) renderVerseFs();
+  requestAnimationFrame(fitVerse);
+}
+// Focus view: a short ayah grows to use the card's free space instead of leaving it empty.
+function fitVerse() {
+  const card = $("#verse"), p = card?.querySelector(":scope > .ar"); if (!p) return;
+  p.style.fontSize = "";
+  if (!document.body.classList.contains("zen") || !card.clientHeight) return;
+  const cs = getComputedStyle(card), gap = parseFloat(cs.rowGap) || 0;
+  let used = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  for (const k of card.children) if (k !== p && k.offsetParent !== null && getComputedStyle(k).position !== "absolute") { const m = getComputedStyle(k); used += k.offsetHeight + gap + parseFloat(m.marginTop) + parseFloat(m.marginBottom); }
+  const room = Math.min(card.clientHeight, innerHeight - card.getBoundingClientRect().top - 14);
+  const free = room - used - 8, base = parseFloat(getComputedStyle(p).fontSize);
+  if (free < 80) return;
+  if (p.scrollHeight > free) { // too long for the card: shrink until it fits (down to a readable minimum)
+    let lo = 20, hi = base;
+    for (let i = 0; i < 8; i++) { const mid = (lo + hi) / 2; p.style.fontSize = mid + "px"; if (p.scrollHeight <= free) lo = mid; else hi = mid; }
+    p.style.fontSize = Math.floor(lo) + "px"; return;
+  }
+  if (free < 80) return;
+  let lo = base, hi = 104;
+  for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; p.style.fontSize = mid + "px"; if (p.scrollHeight <= free && p.scrollWidth <= p.clientWidth + 1) lo = mid; else hi = mid; }
+  p.style.fontSize = lo > base + 2 ? Math.floor(lo) + "px" : "";
 }
 function updateProgress() { paintFollow(); }
 // Follow along: the word being recited lights up. The audio has no word timings, so each word gets
@@ -2404,6 +2426,7 @@ function zenFit() {
   if (!S().zen) { c.style.minHeight = ""; return; }
   const top = c.getBoundingClientRect().top + scrollY, pad = parseFloat(getComputedStyle($(".frame")).paddingBottom) || 0;
   c.style.minHeight = Math.max(0, Math.floor(innerHeight - top - pad)) + "px";
+  requestAnimationFrame(fitVerse);
 }
 if (window.ResizeObserver) { const ro = new ResizeObserver(() => zenFit()); [".topbar", ".subbar", ".topline"].forEach(q => $(q) && ro.observe($(q))); }
 document.addEventListener("scroll", e => { if (ddOpen && !ddOpen.menu.contains(e.target)) ddClose(); }, true);
