@@ -1794,3 +1794,22 @@ body.zen .verse .ar.xlong { font-size: clamp(22px, 2.8vh, 30px); }
 .vf-prog { position: absolute; inset-inline: 0; bottom: 0; height: 3px; background: var(--vf-line); }
 .vf-prog i { display: block; height: 100%; inline-size: 0; background: #c99a45; transition: inline-size .25s linear; }
 @media (max-width: 640px) { .vf-ar { font-size: clamp(28px, 8vw, 40px); } .vf-btn { width: 44px; height: 44px; } .vf-play { width: 58px; height: 58px; } }
+
+/* top chips, tidied: spaces are one segmented switch, shortcuts sit together in one dock */
+.spaces { flex-wrap: nowrap; gap: 2px; padding: 3px; border: 1.5px solid var(--ink); border-radius: 999px; background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.spaces::-webkit-scrollbar { display: none; }
+.spaces .space-pill { flex: 0 0 auto; height: 32px; padding-inline: 12px; border: 0; background: transparent; box-shadow: none; font-size: 13.5px; color: var(--muted); max-width: 170px; }
+.spaces .space-pill:not(.add) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; }
+.spaces .space-pill:hover { transform: none; color: var(--fg); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.spaces .space-pill[aria-selected="true"] { color: #17171c; background: var(--c, var(--yellow)); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.spaces .space-pill.add { width: 32px; padding: 0; border: 0; font-size: 18px; color: var(--muted); }
+.link-dock { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; border: 1.5px solid var(--ink); border-radius: 14px; background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.link-dock .link-tile > a, .link-dock .add-tile { height: 34px; border: 0; border-radius: 10px; background: transparent; padding-inline: 8px 12px; font-size: 13.5px; }
+.link-dock .link-tile > a:hover { transform: none; box-shadow: none; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.link-dock .add-tile { padding-inline: 10px; color: var(--muted); }
+.link-dock .add-tile:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.link-dock .link-tile .del { inset-block-start: -9px; inset-inline-end: -6px; }
+.link-dock .link-form { box-shadow: none; border: 0; padding: 0; }
+body.zen .spaces > * { height: 30px; }
+body.zen .spaces .space-pill.add { width: 30px; }
+body.zen .topline .link-dock :is(.link-tile > a, .add-tile) { height: 30px; border-radius: 9px; }

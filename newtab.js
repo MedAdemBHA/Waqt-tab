@@ -1174,7 +1174,7 @@ function renderLinks() {
         <div class="pop-links">${p.links.length ? p.links.map(l => `<a href="${esc(l.url)}" data-proj="${esc(p.id)}" title="${esc(l.url)}">${iconFor(l.url, l.label)}<span><b>${esc(l.label)}</b><small dir="ltr">${esc(host(l.url) + pathOf(l.url))}</small></span></a>`).join("") : `<span class="muted pop-empty">${esc(T("no_links"))}</span>`}</div>
         <div class="pop-foot"><button class="btn small ghost" data-act="proj-addlink" data-id="${esc(p.id)}">${esc(T("add_link"))}</button><button class="btn small" data-act="proj-edit" data-id="${esc(p.id)}">${ICON.edit} ${esc(T("edit"))}</button></div>
       </div></details>`).join("");
-  $("#links").innerHTML = tiles + add + (pins ? `<span class="links-sep" aria-hidden="true"></span>${pins}` : "");
+  $("#links").innerHTML = `<div class="link-dock">${tiles + add}</div>` + (pins ? `<span class="links-sep" aria-hidden="true"></span>${pins}` : "");
 }
 
 // ---------- launch playlists (per space) ----------
@@ -1734,7 +1734,8 @@ const A = {
   view: el => setView(el.dataset.id),
   space: el => setSpace(el.dataset.id),
   "space-new": () => { A["space-add"](); },
-  "space-add": () => { const id = "s" + newId().slice(0, 6); mz.spaces.push({ id, name: T("space_add"), emoji: "✨", color: COLORS[mz.spaces.length % COLORS.length] }); mz.sp[id] = MZ_EMPTY_SPACE(); S().space = id; save(); renderSubbar(); renderView(); openSettings("#spacesSection"); },
+  "space-add": () => { const id = "s" + newId().slice(0, 6); const base = T("space_add"), names = new Set(mz.spaces.map(x => x.name)); let name = base, k = 2; while (names.has(name)) name = `${base} ${digits(k++)}`;
+    mz.spaces.push({ id, name, emoji: "✨", color: COLORS[mz.spaces.length % COLORS.length] }); mz.sp[id] = MZ_EMPTY_SPACE(); S().space = id; save(); renderSubbar(); renderView(); openSettings("#spacesSection"); },
   "space-del": el => {
     const sp = mz.spaces.find(s => s.id === el.dataset.id); if (!sp || mz.spaces.length < 2) return;
     if (!confirm(T("delete_space_q", { name: sp.name }))) return;
