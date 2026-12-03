@@ -291,7 +291,7 @@ function renderTop() {
   { const el = $("#date"), txt = el.textContent, b = document.createElement("bdi"); b.lang = dateLang(); b.dir = dateLang() === "ar" ? "rtl" : "ltr"; b.textContent = txt; el.replaceChildren(b); }
   $("#greet").textContent = `${g}${name ? (S().lang === "ar" ? " يا " : ", ") + name : ""}`;
   $("#q").placeholder = T("search_ph"); $("#q").setAttribute("aria-label", T("search_ph"));
-  for (const [id, k] of [["timerBtn", "card_pomo"], ["themeBtn", "theme"], ["settingsBtn", "settings"]]) { $("#" + id).setAttribute("aria-label", T(k)); $("#" + id).title = T(k); }
+  for (const [id, k] of [["timerBtn", "card_pomo"], ["toolsBtn", "tools"], ["themeBtn", "theme"], ["settingsBtn", "settings"]]) { $("#" + id).setAttribute("aria-label", T(k)); $("#" + id).title = T(k); }
   $("#zenBtn").title = T("focus_mode"); $("#zenBtn").removeAttribute("aria-label"); if ($("#zenLbl")) $("#zenLbl").textContent = T(S().zen ? "zen_exit" : "zen_short");
 }
 function renderSubbar() {
@@ -1924,6 +1924,14 @@ function showSetTab() {
   $$(".set-side button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === setTab)));
   body.scrollTop = 0;
 }
+// Tools: a scratchpad and a colour picker (kit.js, shared with the toolbar popup).
+function openTools(tab) {
+  $("#overlay").classList.remove("closing"), $("#overlay").innerHTML = `<div class="scrim" data-act="close"></div><aside class="drawer tools-drawer" role="dialog" aria-modal="true" aria-label="${esc(T("tools"))}"><div class="drawer-inner">
+    <div class="drawer-head"><h2>${esc(T("tools"))}</h2><button type="button" class="btn small" data-act="close">${esc(T("close"))}</button></div>
+    <div class="drawer-body" id="kitHost"></div></div></aside>`;
+  MZKit.mount($("#kitHost"), { T, tab, get: k => store.get(k), set: o => store.set(o),
+    toJournal: async text => { notes.push({ id: newId(), at: Date.now(), text: text.slice(0, 4000), url: "", title: "", space: SPACE().id, shot: false, kind: "note", tags: noteTags(text) }); await saveNotes(); renderSubbar(); } });
+}
 function closeOverlay() {
   const o = $("#overlay"); if (!o.children.length) return;
   athView = null;
@@ -2113,6 +2121,7 @@ const A = {
   // Preview plays right here (your click allows sound); stop silences both the page and the background.
   "athan-preview": () => { if (EXT) send({ type: "athan-stop" }); MZSound?.athan(mzAthanUrl(S().athan.voice), S().sound.volume); },
   "timer-open": () => timerDrawer(),
+  "tools-open": () => openTools(),
   "timer-close": () => timerDrawer(false),
   "layout-edit": () => { closeOverlay(); setEditing(true); },
   "lay-done": () => setEditing(false),
@@ -2248,6 +2257,7 @@ document.addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "/") { e.preventDefault(); $("#q").focus(); }
   if (e.key.toLowerCase() === "f" && W().timer) { fsTimer(); return; }
+  if (e.key.toLowerCase() === "k") { openTools(); return; }
   const v = { t: "today", p: "projects", i: "ideas", j: "journal" }[e.key.toLowerCase()]; if (v) setView(v);
 });
 document.addEventListener("keydown", e => {

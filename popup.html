@@ -8,6 +8,11 @@
 <link rel="stylesheet" href="popup.css">
 </head>
 <body class="popup">
+<nav class="pop-tabs" role="tablist">
+  <button type="button" role="tab" data-pt="save" aria-selected="true">💾 <b id="ptSave"></b></button>
+  <button type="button" role="tab" data-pt="scratch">📝 <b id="ptScratch"></b></button>
+  <button type="button" role="tab" data-pt="color">🎨 <b id="ptColor"></b></button>
+</nav>
 <form id="cap" class="cap">
   <header class="cap-head">
     <span class="brand-mark small" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" class="face"/><path class="moon" d="M28.5 13.5a8 8 0 1 0 6 11.2 6.2 6.2 0 1 1-6-11.2z"/><path d="M24 24v-7M24 24l5 4"/></svg></span>
@@ -23,7 +28,9 @@
     <button class="btn primary" id="saveBtn"></button>
   </div>
 </form>
+<div id="kit" class="pop-kit" hidden></div>
 <script src="defaults.js"></script>
+<script src="kit.js"></script>
 <script src="i18n.js"></script>
 <script src="popup.js"></script>
 </body>

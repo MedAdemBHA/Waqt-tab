@@ -4,7 +4,15 @@ try { if (globalThis.browser?.runtime?.id) globalThis.chrome = globalThis.browse
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const newId = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
-let mz, lang = "en", tab = null, shotData = "", space = "";
+let mz, lang = "en", tab = null, shotData = "", space = "", kit = null;
+function popTab(t) { // Save (the page) · Scratchpad · Colours
+  if (!["save", "scratch", "color"].includes(t)) t = "save";
+  document.querySelectorAll("[data-pt]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.pt === t)));
+  $("#cap").hidden = t !== "save"; $("#kit").hidden = t === "save";
+  if (t === "save") $("#text").focus(); else kit?.show(t);
+  try { localStorage.setItem("mz:popTab", t); } catch {}
+}
+document.addEventListener("click", e => { const b = e.target.closest("[data-pt]"); if (b) popTab(b.dataset.pt); });
 const T = (k, v) => { let s = (MZ_I18N[lang] || MZ_I18N.en)[k] ?? MZ_I18N.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
 
 async function shrink(dataUrl, maxW = 1100) { // keep screenshots small: max 1100px wide, JPEG
@@ -28,12 +36,17 @@ function renderSpaces() {
   $("#shotLabel").textContent = T("with_shot");
   $("#when").textContent = new Date().toLocaleString(lang, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   renderSpaces();
+  $("#ptSave").textContent = T("pp_save"); $("#ptScratch").textContent = T("tl_scratch"); $("#ptColor").textContent = T("tl_color");
+  kit = MZKit.mount($("#kit"), { T, bar: false, tab: "scratch", get: k => chrome.storage.local.get(k), set: o => chrome.storage.local.set(o),
+    toJournal: async text => { const notes = (await chrome.storage.local.get("notes")).notes || []; notes.push({ id: newId(), at: Date.now(), text: text.slice(0, 4000), url: "", title: "", space, shot: false, kind: "note" }); await chrome.storage.local.set({ notes }); } });
+  let pt = "save"; try { pt = localStorage.getItem("mz:popTab") || "save"; } catch {}
+  popTab(pt);
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const web = tab && /^https?:/i.test(tab.url || "");
   $("#pageTitle").textContent = tab?.title || "";
   $("#pageUrl").textContent = web ? tab.url : "";
   $("#fav").src = !web ? "icons/icon32.png" : /Firefox\//.test(navigator.userAgent) ? (tab.favIconUrl || "icons/icon32.png") : `${chrome.runtime.getURL("/_favicon/")}?pageUrl=${encodeURIComponent(tab.url)}&size=32`;
-  $("#text").focus();
+  if (!$("#cap").hidden) $("#text").focus();
   try {
     if (!web) throw new Error();
     shotData = await shrink(await chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 85 }));

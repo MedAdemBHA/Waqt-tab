@@ -16,3 +16,11 @@ body.popup { width: 380px; min-height: 0; background: var(--bg); }
 .cap-foot .space-pill { height: 32px; padding-inline: 10px; font-size: 13px; }
 .cap.saved { animation: saved .5s var(--spring); }
 @keyframes saved { 40% { transform: scale(.97); } }
+
+/* popup tabs: Save page · Scratchpad · Colours */
+.pop-tabs { margin: 12px 16px 0; }
+.pop-tabs button { font-size: 12.5px; padding-inline: 6px; }
+.cap[hidden], .pop-kit[hidden] { display: none; }
+.pop-kit { padding: 12px 16px 16px; }
+.pop-kit .kit-pad { min-height: 260px; }
+.pop-kit .kit-swatch { flex-basis: 96px; height: 96px; }
