@@ -66,7 +66,8 @@
       }
     });
   }
-  root.MZSound = { athan, stopAthan, ambient, chime, playing: () => amb?.kind || "off", athanPlaying: () => !!athanEl };
+  function setVolume(v) { const x = Math.max(0, Math.min(1, Number(v))); if (amb) try { amb.gain.gain.setTargetAtTime(x * 0.5, ac().currentTime, 0.15); } catch {} if (athanEl) athanEl.volume = Math.max(0.05, x); }
+  root.MZSound = { athan, stopAthan, ambient, chime, setVolume, playing: () => amb?.kind || "off", athanPlaying: () => !!athanEl };
   // In the offscreen page, take orders from the worker.
   if (root.chrome?.runtime?.onMessage && /sound\.html$/.test(root.location?.pathname || "")) {
     chrome.runtime.onMessage.addListener((msg, _s, reply) => {
@@ -75,6 +76,7 @@
       else if (msg.type === "athan-stop") { stopAthan(); reply({}); }
       else if (msg.type === "ambient") { ambient(msg.kind, msg.volume); reply({}); }
       else if (msg.type === "chime") { chime(msg.kind, msg.volume); reply({}); }
+      else if (msg.type === "volume") { setVolume(msg.volume); reply({}); }
       else if (msg.type === "status") reply({ ambient: amb?.kind || "off", athan: !!athanEl && !athanEl.paused });
     });
   }

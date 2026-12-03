@@ -43,6 +43,7 @@ async function toSound(msg) {
     if (msg.type === "athan") MZSound.athan(msg.url, msg.volume); else if (msg.type === "athan-stop") MZSound.stopAthan();
     else if (msg.type === "ambient") MZSound.ambient(msg.kind, msg.volume);
     else if (msg.type === "chime") MZSound.chime(msg.kind, msg.volume);
+    else if (msg.type === "volume") MZSound.setVolume(msg.volume);
     return { ambient: MZSound.playing(), athan: MZSound.athanPlaying() };
   }
   if (!(await ensureOffscreen())) return null;
@@ -343,6 +344,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       case "pomo-mode": await stopAlarms(); Object.assign(pomo, { mode: ["focus", "short", "long"].includes(msg.mode) ? msg.mode : "focus", status: "idle", remaining: 0, endsAt: 0 }); break;
       case "pomo-task": pomo.task = String(msg.task || "").slice(0, 120); break;
       case "settings-changed": setTimeout(scheduleAll, 500); syncAmbient(pomo, s); return {};
+      case "sound-volume": if (!chrome.offscreen || (await chrome.offscreen.hasDocument?.())) toSound({ type: "volume", volume: msg.volume }); return {};
       case "athan-play": playAthan(s); return {};
       case "test-prayer": {
         if (s.athan.on) playAthan(s);

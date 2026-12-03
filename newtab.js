@@ -509,6 +509,68 @@ function mascot(i) {
   ][i];
   return `<svg class="mascot lv${i}" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="44" r="28" fill="${face}" stroke="#17171c" stroke-width="2.6"/>${extra}</svg>`;
 }
+// ---------- timer details, ticking, volume, music ----------
+function pomoDetails() {
+  const every = Number(S().longEvery) || 4, n = (pomo.cycle % every) + 1, parts = [];
+  if (pomo.status === "running") parts.push(T("pd_ends", { t: fmt(new Date(pomo.endsAt)) }));
+  if (pomo.mode === "focus") { const long = n === every; parts.push(T("pd_session", { n: digits(n), m: digits(every) })); parts.push(T("pd_then", { k: T(long ? "long_break" : "brk"), m: digits(minutesFor(long ? "long" : "short")) })); }
+  else parts.push(T("pd_then", { k: T("focus"), m: digits(minutesFor("focus")) }));
+  return parts.join(" · ");
+}
+const SVG_VOL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+const SVG_TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l3 18H6z"/><path d="M12 15l4-8"/><circle cx="12" cy="15" r="1.4"/></svg>';
+const SVG_MUSIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
+function soundRow(id) {
+  const s = S();
+  return `<div class="pomo-sound">
+    <label class="vol" title="${esc(T("volume"))}">${SVG_VOL}<input type="range" class="snd-vol" id="${id}" min="0" max="1" step="0.05" value="${Number(s.sound.volume ?? 0.8)}" aria-label="${esc(T("volume"))}"></label>
+    <button class="icon-btn small tick-btn" data-act="tick-toggle" aria-pressed="${!!s.sound.tick}" title="${esc(T("tick"))}" aria-label="${esc(T("tick"))}">${SVG_TICK}</button>
+    <button class="icon-btn small music-btn" data-act="music-toggle" aria-pressed="${!!$("#musicDock.open")}" title="${esc(T("music"))}" aria-label="${esc(T("music"))}">${SVG_MUSIC}</button>
+  </div>`;
+}
+let tickCtx = null;
+function tickSound(left) {
+  try {
+    tickCtx ||= new (window.AudioContext || window.webkitAudioContext)(); if (tickCtx.state === "suspended") tickCtx.resume();
+    const c = tickCtx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(), v = Number(S().sound.volume ?? 0.8);
+    o.type = "triangle"; o.frequency.value = Math.ceil(left / 1000) % 2 ? 1650 : 1250; f.type = "highpass"; f.frequency.value = 900;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09 * v, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+    o.connect(f).connect(g).connect(c.destination); o.start(t); o.stop(t + 0.06);
+  } catch {}
+}
+let volT;
+document.addEventListener("input", e => {
+  if (!e.target.classList?.contains("snd-vol")) return;
+  const v = Number(e.target.value); S().sound.volume = v; clearTimeout(volT); volT = setTimeout(save, 300);
+  $$(".snd-vol").forEach(x => { if (x !== e.target) x.value = v; });
+  if (EXT) send({ type: "sound-volume", volume: v }); else globalThis.MZSound?.setVolume?.(v);
+});
+// Spotify: a small player that keeps playing while you use the page.
+let musicEditing = false;
+function spotifyEmbed(u) {
+  const m = String(u || "").match(/(?:open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?|spotify:)(playlist|album|track|artist|show|episode)[/:]([A-Za-z0-9]{10,})/);
+  return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}?theme=0` : "";
+}
+function renderMusic() {
+  const d = $("#musicDock"); if (!d) return;
+  const src = spotifyEmbed(S().music?.url);
+  d.classList.toggle("left", S().timerSide !== "left"); d.classList.toggle("right", S().timerSide === "left");
+  d.innerHTML = `<header><span class="md-title">${SVG_MUSIC}<b>Spotify</b></span><span class="row" style="gap:4px">
+      ${src && !musicEditing ? `<button class="icon-btn small" data-act="music-edit" title="${esc(T("edit"))}" aria-label="${esc(T("edit"))}">${ICON.edit}</button>` : ""}
+      <button class="icon-btn small" data-act="music-min" title="${esc(T("minimize"))}" aria-label="${esc(T("minimize"))}">−</button>
+      <button class="icon-btn small" data-act="music-close" title="${esc(T("close"))}" aria-label="${esc(T("close"))}">✕</button></span></header>
+    ${src && !musicEditing ? `<div class="md-frame"><iframe title="Spotify" src="${esc(src)}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe></div>`
+      : `<form class="md-form" data-form="music"><input id="musicUrl" type="url" inputmode="url" placeholder="${esc(T("music_ph"))}" value="${esc(S().music?.url || "")}" aria-label="${esc(T("music_ph"))}"><button class="btn small primary">${esc(T("save"))}</button><p class="muted">${esc(T("music_hint"))}</p></form>`}`;
+}
+function musicDock(open) {
+  let d = $("#musicDock");
+  if (open === false) { if (d) d.remove(); $$(".music-btn").forEach(b => b.setAttribute("aria-pressed", "false")); return; }
+  if (!d) { d = document.createElement("aside"); d.id = "musicDock"; d.className = "music-dock"; d.setAttribute("aria-label", "Spotify"); document.body.append(d); renderMusic(); }
+  d.classList.add("open"); d.classList.remove("min");
+  $$(".music-btn").forEach(b => b.setAttribute("aria-pressed", "true"));
+  if (!spotifyEmbed(S().music?.url)) setTimeout(() => $("#musicUrl")?.focus(), 30);
+}
+
 // ---------- full-screen timer ----------
 const FS_R = 140, FS_C = 2 * Math.PI * FS_R;
 function fsTimer(open) {
@@ -517,33 +579,51 @@ function fsTimer(open) {
   if (el) return;
   el = document.createElement("section"); el.id = "fsTimer"; el.className = "fs-timer"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", T("card_pomo"));
   document.body.append(el); renderFs();
-  el.requestFullscreen?.().catch(() => {}); // a real full screen when the browser allows it; otherwise it still fills the tab
+  document.documentElement.requestFullscreen?.().catch(() => {}); // a real full screen when the browser allows it; otherwise it still fills the tab
   el.tabIndex = -1; el.focus({ preventScroll: true });
 }
+const FS_THEMES = ["midnight", "aurora", "sunset", "forest", "ocean", "stars", "paper"];
 function renderFs() {
   const el = $("#fsTimer"); if (!el) return;
   const running = pomo.status === "running", paused = pomo.status === "paused", today = stats[mzDayKey()] || { focusMin: 0, sessions: 0 };
-  const label = { focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode];
-  el.dataset.mode = pomo.mode === "focus" ? "focus" : "break"; el.classList.toggle("running", running);
+  const label = { focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode], th = FS_THEMES.includes(S().fsTheme) ? S().fsTheme : "midnight";
+  const every = Number(S().longEvery) || 4, filled = pomo.cycle % every, lv = lvlOf(today.focusMin);
+  el.dataset.mode = pomo.mode === "focus" ? "focus" : "break"; el.dataset.fst = th; el.dataset.amb = S().sound.ambient || "off"; el.classList.toggle("running", running);
+  const ticks = Array.from({ length: 60 }, (_, i) => { const a = (i * 6 + 90) * Math.PI / 180, r1 = i % 5 ? 151 : 147, r2 = 157; return `<line class="tk" data-i="${i}" x1="${160 + r1 * Math.sin(a)}" y1="${160 - r1 * Math.cos(a)}" x2="${160 + r2 * Math.sin(a)}" y2="${160 - r2 * Math.cos(a)}"/>`; }).join("");
   el.innerHTML = `
-    <button class="fs-close icon-btn" data-act="fs-close" aria-label="${esc(T("close"))}" title="${esc(T("close"))} (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="fs-bg" aria-hidden="true"><i></i><i></i><i></i></div><div class="fs-amb" aria-hidden="true"></div>
+    <header class="fs-top">
+      <div class="fs-now"><b id="fsClock"></b><span id="fsNext"></span></div>
+      <div class="fs-modes" role="group" aria-label="${esc(T("timer_mode"))}">${[["focus", T("focus")], ["short", T("brk")], ["long", T("long")]].map(([m, l]) => `<button data-act="pomo-mode" data-mode="${m}" aria-pressed="${pomo.mode === m}">${esc(l)}</button>`).join("")}</div>
+      <div class="fs-tools"><div class="fs-themes" role="group" aria-label="${esc(T("fs_theme"))}">${FS_THEMES.map(t => `<button class="fst fst-${t}" data-act="fs-theme" data-t="${t}" aria-pressed="${t === th}" title="${esc(T("fst_" + t))}" aria-label="${esc(T("fst_" + t))}"></button>`).join("")}</div>
+        <button class="fs-close" data-act="fs-close" aria-label="${esc(T("close"))}" title="${esc(T("close"))} (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    </header>
     <div class="fs-stage">
-      <div class="fs-ring"><svg viewBox="0 0 320 320" aria-hidden="true"><circle class="t" cx="160" cy="160" r="${FS_R}"/><circle class="b" id="fsBar" cx="160" cy="160" r="${FS_R}" style="stroke-dasharray:${FS_C}"/></svg>
-        <div class="fs-center"><small>${esc(label)}${paused ? ` · ${esc(T("paused"))}` : ""}</small><b id="fsTime">${esc(digits(mmss(pomoLeft())))}</b>${pomo.task ? `<span class="fs-task">${esc(pomo.task)}</span>` : ""}</div></div>
+      <div class="fs-ring"><svg viewBox="0 0 320 320" aria-hidden="true"><g class="ticks">${ticks}</g><circle class="t" cx="160" cy="160" r="${FS_R}"/><circle class="b" id="fsBar" cx="160" cy="160" r="${FS_R}" style="stroke-dasharray:${FS_C}"/><g id="fsSec"><circle class="sec" cx="${160 + FS_R}" cy="160" r="7"/></g></svg>
+        <div class="fs-center"><small>${esc(label)}${paused ? ` · ${esc(T("paused"))}` : ""}</small><b id="fsTime">${esc(digits(mmss(pomoLeft())))}</b>
+          ${pomo.task ? `<span class="fs-task">${esc(pomo.task)}</span>` : ""}<span class="fs-det">${esc(pomoDetails())}</span>
+          <span class="fs-cycles" aria-hidden="true">${Array.from({ length: every }, (_, i) => `<i class="${i < filled ? "on" : ""} ${i === filled && pomo.mode === "focus" ? "cur" : ""}"></i>`).join("")}</span></div></div>
       <div class="fs-controls">
-        <button class="icon-btn" data-act="pomo-reset" aria-label="${esc(T("reset"))}" title="${esc(T("reset"))}">${ICON.reset}</button>
+        <button class="fs-c" data-act="pomo-reset" aria-label="${esc(T("reset"))}" title="${esc(T("reset"))}">${ICON.reset}</button>
         <button class="fs-play" data-act="${running ? "pomo-pause" : "pomo-start"}" aria-label="${esc(running ? T("pause") : paused ? T("resume") : T("start"))}">${running ? ICON.pause : ICON.play}</button>
-        <button class="icon-btn" data-act="pomo-skip" aria-label="${esc(T("skip"))}" title="${esc(T("skip"))}">${ICON.skip}</button>
+        <button class="fs-c" data-act="pomo-skip" aria-label="${esc(T("skip"))}" title="${esc(T("skip"))}">${ICON.skip}</button>
       </div>
-      <div class="fs-foot">${mascot(lvlOf(today.focusMin))}<div><b>${esc(T("lvl_" + lvlOf(today.focusMin)))}</b><span>🍅 ${esc(hm(today.focusMin))} · ${esc(T("fs_sessions", { n: digits(today.sessions || 0) }))}</span></div></div>
-    </div>`;
+    </div>
+    <footer class="fs-bottom">
+      <div class="fs-lvl">${mascot(lv)}<div><b>${esc(T("lvl_" + lv))}</b><span>🍅 ${esc(hm(today.focusMin))} · ${esc(T("fs_sessions", { n: digits(today.sessions || 0) }))}</span></div></div>
+      <div class="fs-sound"><select class="mini-select fs-amb-pick" data-amb-pick="1" aria-label="${esc(T("focus_sound"))}">${["off", "rain", "waves", "brown"].map(v => `<option value="${v}" ${S().sound.ambient === v ? "selected" : ""}>${esc(T("snd_" + v))}</option>`).join("")}</select>${soundRow("fsVol")}</div>
+    </footer>`;
   updateFs();
 }
 function updateFs() {
   const el = $("#fsTimer"); if (!el) return;
-  const left = pomoLeft(), total = minutesFor(pomo.mode) * 60000;
+  const left = pomoLeft(), total = minutesFor(pomo.mode) * 60000, now = new Date(), sec = Math.ceil(left / 1000) % 60;
   const t = $("#fsTime"); if (t) t.textContent = digits(mmss(left));
   const b = $("#fsBar"); if (b) b.style.strokeDashoffset = String(FS_C * (left / total));
+  const g = $("#fsSec"); if (g) g.setAttribute("transform", `rotate(${(left / total) * 360} 160 160)`);
+  $$("#fsTimer .tk").forEach(l => l.classList.toggle("on", Number(l.dataset.i) < (sec || (left > 0 ? 60 : 0))));
+  const c = $("#fsClock"); if (c) c.textContent = fmt(now);
+  const np = nextPrayer(now), n = $("#fsNext"); if (n && np) n.textContent = T("fs_next", { p: pName(np.key), t: fmt(np.at), r: countText(np.at - now) });
 }
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && $("#fsTimer") && !$("#fsTimer").classList.contains("closing")) fsTimer(false); });
 
@@ -594,6 +674,7 @@ function renderPomo() {
       <div class="seg" role="group" aria-label="${esc(T("timer_mode"))}">${[["focus", T("focus")], ["short", T("brk")], ["long", T("long")]].map(([m, l]) => `<button data-act="pomo-mode" data-mode="${m}" aria-pressed="${pomo.mode === m}">${esc(l)}</button>`).join("")}</div>
       <span class="row" style="gap:6px"><span class="pill" title="${esc(T("focus_today"))}">🍅 ${hm(today.focusMin)}</span><button class="icon-btn small fs-btn" data-act="fs-open" aria-label="${esc(T("fs_open"))}" title="${esc(T("fs_open"))} (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></span>
     </div>
+    <p class="pomo-det">${esc(pomoDetails())}</p>
     <div class="pomo-body">
       <div class="ring ${pomo.mode === "focus" ? "" : "break"}">
         <svg viewBox="0 0 150 150" aria-hidden="true"><circle class="track" cx="75" cy="75" r="${R}" fill="none" stroke-width="9"/><circle class="bar" id="ringBar" cx="75" cy="75" r="${R}" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="${CIRC}" stroke-dashoffset="0"/></svg>
@@ -613,9 +694,11 @@ function renderPomo() {
         </div>
       </div>
     </div>
+    ${soundRow("sndVol")}
     ${pomo.mode === "focus" && pomo.status === "idle" ? `<div class="pomo-lens" role="group" aria-label="${esc(T("focus"))}">${[25, 50, 60, 120].map(m => `<button data-act="pomo-len" data-m="${m}" aria-pressed="${Number(s.focus) === m}">${esc(m >= 60 ? digits(m / 60) + " " + T("hr_short") : digits(m) + " " + T("min_short"))}</button>`).join("")}</div>` : ""}
     ${renderLevel(today.focusMin)}
     <div id="prayerWarn"></div>`;
+  const pc = $("#pomo"); pc.dataset.amb = s.sound.ambient || "off"; pc.dataset.mode = pomo.mode === "focus" ? "focus" : "break"; pc.classList.toggle("running", running);
   updatePomoLive();
 }
 function updatePomoLive() {
@@ -1204,6 +1287,7 @@ function tick() {
   const clk = `<bdi>${fmt(now)}</bdi>${S().clock24 ? "" : `<small>${ampm(now)}</small>`}`;
   if ($("#clock").innerHTML !== clk) { $("#clock").innerHTML = clk; if (lastMin !== -1) flash("#clock", "tick"); }
   updatePomoLive();
+  if (pomo.status === "running" && S().sound.tick && !document.hidden) tickSound(pomoLeft());
   if (pomo.status === "running" && pomo.endsAt <= Date.now() && !EXT) localWorker({ type: "pomo-skip" });
   if (now.getMinutes() !== lastMin) {
     lastMin = now.getMinutes();
@@ -1271,6 +1355,12 @@ const A = {
   },
   "athan-stop": () => { MZSound?.stopAthan(); if (EXT) send({ type: "athan-stop" }); },
   "pomo-start": () => send({ type: "pomo-start", task: $("#pomoTask")?.value || "" }),
+  "fs-theme": el => { S().fsTheme = el.dataset.t; save(); renderFs(); },
+  "tick-toggle": () => { S().sound.tick = !S().sound.tick; save(); if (S().sound.tick) tickSound(1000); renderPomo(); renderFs(); },
+  "music-toggle": () => { const d = $("#musicDock"); if (d && !d.classList.contains("min")) d.classList.add("min"); else musicDock(true); },
+  "music-min": () => $("#musicDock")?.classList.toggle("min"),
+  "music-close": () => musicDock(false),
+  "music-edit": () => { musicEditing = true; renderMusic(); $("#musicUrl")?.focus(); },
   "fs-open": () => { timerDrawer(false); fsTimer(true); },
   "fs-close": () => fsTimer(false),
   "pomo-len": el => { if (pomo.status !== "idle") return; S().focus = Number(el.dataset.m); save(); renderPomo(); },
@@ -1364,6 +1454,7 @@ document.addEventListener("submit", e => {
     if (!list || !/^[\w-]+$/.test(list)) { toast(T("yt_bad")); return; }
     send({ type: "yt-add", list }); $("#ytUrl").value = ""; toast(T("yt_added"));
   }
+  if (k === "music") { S().music = { url: $("#musicUrl").value.trim() }; save(); musicEditing = false; renderMusic(); if (!spotifyEmbed(S().music.url) && S().music.url) toast(T("music_bad")); return; }
   if (k === "tasbih") {
     const ar = $("#tbText").value.trim().slice(0, 120), n = Math.max(1, Math.min(10000, Number($("#tbN").value) || 33));
     if (ar) { const id = "own" + Date.now().toString(36); tbSel = id; S().tasbih = [...tbList(), { id, ar, n, own: true }]; save(); athAdding = false; renderAthkar(); }
@@ -1391,6 +1482,7 @@ document.addEventListener("change", e => {
   else if (t.dataset.athan) { const a = S().athan; a[t.dataset.athan] = t.type === "checkbox" ? t.checked : t.value; save(); }
   else if (t.dataset.snd) { const sn = S().sound; sn[t.dataset.snd] = t.type === "checkbox" ? t.checked : Number(t.value); save(); send({ type: "settings-changed" }); if (player.audio) player.audio.volume = Number(sn.volume); }
   else if (t.id === "wPage") { wird.page = Math.min(604, Math.max(1, Number(t.value) || 1)); saveWird(); renderWird(); }
+  else if (t.dataset.ambPick) { $("#ambient") && ($("#ambient").value = t.value); S().sound.ambient = t.value; save(); if (EXT) send({ type: "settings-changed" }); else MZSound?.ambient(pomo.status === "running" && pomo.mode === "focus" ? t.value : "off", S().sound.volume); renderPomo(); renderFs(); }
   else if (t.id === "ambient") { S().sound.ambient = t.value; save(); if (EXT) send({ type: "settings-changed" }); else MZSound?.ambient(pomo.status === "running" && pomo.mode === "focus" ? t.value : "off", S().sound.volume); }
   else if (t.closest(".space-row")) {
     const row = t.closest(".space-row"), sp = mz.spaces.find(s => s.id === row.dataset.space); if (!sp) return;

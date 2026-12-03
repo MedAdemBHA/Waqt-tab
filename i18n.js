@@ -342,3 +342,13 @@ Object.assign(MZ_I18N.ar, { fs_open: "ملء الشاشة", fs_sessions: "{n} ج
 Object.assign(MZ_I18N.en, { dp_wird: "Wird", dp_prayers: "Prayers", dp_athkar: "Athkar", dp_dhikr: "Dhikr", path_hint4: "Each day: wird · prayers · morning & evening athkar · 100 dhikr. Gold when all four are done." });
 Object.assign(MZ_I18N.fr, { dp_wird: "Wird", dp_prayers: "Prières", dp_athkar: "Adhkar", dp_dhikr: "Dhikr", path_hint4: "Chaque jour : wird · prières · adhkar matin et soir · 100 dhikr. Doré quand les quatre sont faits." });
 Object.assign(MZ_I18N.ar, { dp_wird: "الورد", dp_prayers: "الصلوات", dp_athkar: "الأذكار", dp_dhikr: "الذكر", path_hint4: "كل يوم: الورد · الصلوات · أذكار الصباح والمساء · ١٠٠ ذكر. ذهبي عند إتمام الأربعة." });
+
+Object.assign(MZ_I18N.en, { pd_ends: "Ends at {t}", pd_session: "Session {n} of {m}", pd_then: "then {k} {m} min", tick: "Ticking sound", volume: "Volume", music: "Music", minimize: "Minimize",
+  music_ph: "Paste a Spotify playlist link", music_hint: "Sign in to Spotify in this browser to hear full songs; otherwise Spotify plays 30-second previews.", music_bad: "That doesn't look like a Spotify link",
+  fs_theme: "Theme", fs_next: "{p} at {t} · in {r}", fst_midnight: "Midnight", fst_aurora: "Aurora", fst_sunset: "Sunset", fst_forest: "Forest", fst_ocean: "Ocean", fst_stars: "Starry night", fst_paper: "Paper" });
+Object.assign(MZ_I18N.fr, { pd_ends: "Fin à {t}", pd_session: "Session {n} sur {m}", pd_then: "puis {k} {m} min", tick: "Tic-tac", volume: "Volume", music: "Musique", minimize: "Réduire",
+  music_ph: "Collez un lien de playlist Spotify", music_hint: "Connectez-vous à Spotify dans ce navigateur pour les titres complets ; sinon Spotify joue des extraits de 30 secondes.", music_bad: "Ce n'est pas un lien Spotify",
+  fs_theme: "Thème", fs_next: "{p} à {t} · dans {r}", fst_midnight: "Minuit", fst_aurora: "Aurore", fst_sunset: "Coucher de soleil", fst_forest: "Forêt", fst_ocean: "Océan", fst_stars: "Nuit étoilée", fst_paper: "Papier" });
+Object.assign(MZ_I18N.ar, { pd_ends: "ينتهي {t}", pd_session: "الجلسة {n} من {m}", pd_then: "ثم {k} {m} د", tick: "صوت التكتكة", volume: "مستوى الصوت", music: "الموسيقى", minimize: "تصغير",
+  music_ph: "الصق رابط قائمة تشغيل Spotify", music_hint: "سجّل الدخول إلى Spotify في هذا المتصفح لسماع الأغاني كاملة؛ وإلا فسيعرض Spotify مقاطع من ٣٠ ثانية.", music_bad: "هذا لا يبدو رابط Spotify",
+  fs_theme: "السمة", fs_next: "{p} الساعة {t} · بعد {r}", fst_midnight: "منتصف الليل", fst_aurora: "الشفق", fst_sunset: "الغروب", fst_forest: "الغابة", fst_ocean: "المحيط", fst_stars: "ليلة مرصّعة", fst_paper: "ورق" });
