@@ -1889,24 +1889,36 @@ function openSettings(focus) {
         <span class="mono-label muted">${esc(T("keys_help"))}</span>
       </div>
     </div></div></aside>`;
-  settingsNav(); paintBgPicker();
+  settingsNav(focus); paintBgPicker();
   if (focus) setTimeout(() => { const el = $(focus); el?.scrollIntoView({ block: "start" }); $(".sp-name", el)?.focus(); }, 30);
 }
-// A row of section chips above the settings, so any section is one tap away; the chip of the section in view lights up.
-function settingsNav() {
-  const body = $("#overlay .drawer-body"); if (!body) return;
+// Settings is a centred window: a sidebar of tabs, one tab shown at a time. The sections keep their markup;
+// each is tagged with the tab it belongs to (a few rows move to the tab where people look for them).
+let setTab = "general";
+const SET_TABS = [["general", "🌐", "st_general"], ["spaces", "🗂️", "spaces"], ["home", "🏠", "st_home"], ["prayer", "🕌", "st_prayer"], ["quran", "📖", "st_quran"], ["focus", "⏱️", "st_focus"], ["body", "💧", "st_body"], ["athkar", "📿", "athkar"], ["data", "💾", "your_data"]];
+function settingsNav(focus) {
+  const aside = $("#overlay .drawer"), body = $("#overlay .drawer-body"); if (!body) return;
+  aside.classList.add("settings");
   const secs = $$(".drawer-body > .section");
-  secs.forEach((s, i) => { if (!s.id) s.id = "setSec" + i; });
-  const nav = document.createElement("nav"); nav.className = "set-nav"; nav.setAttribute("aria-label", T("settings"));
-  nav.innerHTML = secs.map(s => `<button type="button" data-act="set-jump" data-to="${s.id}">${esc(($("h3", s)?.textContent || "").split(" · ")[0])}</button>`).join("");
+  const tabOf = ["general", "spaces", "home", "prayer", "prayer", "athkar", "quran", "focus", "general", "data"];
+  secs.forEach((s, i) => { s.dataset.tab = tabOf[i] || "general"; if (!s.id) s.id = "setSec" + i; });
+  const mk = (tab, title) => { const ns = document.createElement("div"); ns.className = "section"; ns.dataset.tab = tab; ns.innerHTML = `<h3>${esc(title)}</h3>`; return ns; };
+  const look = secs[8], vrow = look?.querySelector(":scope > .form-row");
+  if (vrow && secs[6]) { const ns = mk("quran", T("st_verse")); ns.append(vrow); secs[6].before(ns); look.querySelector("h3").textContent = T("st_look"); }
+  const brow = $('[data-set="waterGoal"]', body)?.closest(".form-row");
+  if (brow) { const ns = mk("body", T("st_body")), tg = $('[data-widget="body"]', body)?.closest("label"); if (tg) ns.append(tg); ns.append(brow); const p = document.createElement("p"); p.className = "muted set-note"; p.textContent = T("st_body_note"); ns.append(p); secs[9].before(ns); }
+  const nav = document.createElement("nav"); nav.className = "set-side"; nav.setAttribute("role", "tablist"); nav.setAttribute("aria-label", T("settings"));
+  nav.innerHTML = SET_TABS.map(([k, ic, key]) => `<button type="button" role="tab" data-act="set-tab" data-tab="${k}"><span aria-hidden="true">${ic}</span><b>${esc(T(key))}</b></button>`).join("");
   body.before(nav);
-  const mark = () => {
-    const top = body.getBoundingClientRect().top + 40;
-    let cur = secs[0]; for (const s of secs) if (s.getBoundingClientRect().top <= top) cur = s;
-    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 4) cur = secs[secs.length - 1];
-    $$("button", nav).forEach(b => { const on = b.dataset.to === cur?.id; if (on && b.getAttribute("aria-current") !== "true") b.scrollIntoView({ block: "nearest", inline: "nearest" }); b.setAttribute("aria-current", on); });
-  };
-  body.addEventListener("scroll", mark, { passive: true }); mark();
+  if (focus) { const el = $(focus); const t = el?.closest(".section")?.dataset.tab; if (t) setTab = t; }
+  showSetTab();
+}
+function showSetTab() {
+  const body = $("#overlay .drawer-body"); if (!body) return;
+  if (!SET_TABS.some(([k]) => k === setTab)) setTab = "general";
+  $$(".drawer-body > .section").forEach(s => (s.hidden = s.dataset.tab !== setTab));
+  $$(".set-side button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === setTab)));
+  body.scrollTop = 0;
 }
 function closeOverlay() {
   const o = $("#overlay"); if (!o.children.length) return;
@@ -2076,6 +2088,7 @@ const A = {
     S().pageBg = v; save(); applyPageBg(); refreshBgPicker();
   },
   "page-photo": () => pickPhoto(true),
+  "set-tab": el => { setTab = el.dataset.tab; showSetTab(); },
   "set-jump": el => { const t = document.getElementById(el.dataset.to); t?.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" }); },
   tab: el => { todayTab = el.dataset.tab; renderToday(); (todayTab === "notes" ? $("#notesArea") : $("#taskInput"))?.focus(); },
   pray: el => togglePrayed(el.dataset.key),

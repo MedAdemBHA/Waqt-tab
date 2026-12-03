@@ -2143,3 +2143,27 @@ button.wring.sm .wring-in { display: flex; flex-direction: row; align-items: cen
 .sk-svg { stroke: none; }
 .sk-svg text { stroke: none; paint-order: normal; }
 .sk-boards .dd-btn { border: 0; background: transparent; box-shadow: none; font-weight: 700; max-width: 200px; }
+
+/* settings: a centred window with a sidebar of tabs */
+.drawer.settings { inset: 0; margin: auto; width: min(960px, calc(100vw - 32px)); height: min(780px, calc(100vh - 40px)); box-shadow: 0 30px 80px rgba(0,0,0,.35), 6px 6px 0 var(--ink); animation: set-pop .22s var(--spring); }
+@keyframes set-pop { from { opacity: 0; scale: .97; } }
+#overlay.closing .drawer.settings { animation: fade-out .16s forwards; }
+.drawer.settings .drawer-inner { display: grid; grid-template-columns: 230px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.drawer.settings .drawer-head { grid-column: 1 / -1; }
+.drawer.settings .drawer-body { padding: 22px 26px 30px; }
+.drawer.settings .drawer-body > .section[hidden] { display: none; }
+.set-side { display: flex; flex-direction: column; gap: 4px; padding: 14px 12px; overflow-y: auto; background: var(--surface); border-inline-end: var(--bw) solid var(--ink); }
+.set-side button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--fg); font: 600 14px var(--f-body); text-align: start; cursor: pointer; }
+.set-side button span { font-size: 17px; width: 22px; text-align: center; }
+.set-side button b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-side button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.set-side button[aria-selected="true"] { background: var(--ink); color: var(--bg); font-weight: 800; }
+.set-side button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.set-note { font-size: 12.5px; margin: 4px 0 0; }
+@media (max-width: 760px) {
+  .drawer.settings { width: calc(100vw - 16px); height: calc(100vh - 16px); }
+  .drawer.settings .drawer-inner { grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0, 1fr); }
+  .set-side { flex-direction: row; overflow-x: auto; border-inline-end: 0; border-bottom: var(--bw) solid var(--ink); padding: 8px; scrollbar-width: none; }
+  .set-side button { width: auto; flex: 0 0 auto; padding: 8px 12px; }
+}
+.body-dock { z-index: 45; }
