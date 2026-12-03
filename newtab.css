@@ -1603,3 +1603,32 @@ html { scrollbar-color: color-mix(in srgb, var(--fg) 22%, transparent) transpare
 .ob-ico { font-size: 24px; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: var(--bg); flex: 0 0 auto; }
 .ob-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; }
 .ob-nav .btn.primary { min-width: 140px; justify-content: center; }
+
+/* focus view, responsive: on a tall screen the grid fills it; on a short one each card keeps its natural
+   height and the page scrolls, so nothing is ever cut off */
+body.zen { height: auto; min-height: 100vh; overflow: auto; }
+body.zen .frame { height: auto; min-height: 100vh; overflow: visible; }
+body.zen .canvas { grid-template-rows: auto minmax(min-content, 1fr) minmax(min-content, 1fr); }
+body.zen .slot { min-height: auto; }
+body.zen .slot > .card, body.zen .slot > .hero { min-height: auto; overflow: visible; }
+body.zen .slot > .hero { overflow: hidden; }
+@media (max-height: 980px) {
+  body.zen .frame { gap: 10px; padding-block: 12px; }
+  body.zen .canvas { gap: 12px; }
+  body.zen .hero { padding: 12px 18px; gap: 10px 18px; }
+  body.zen .clock { font-size: clamp(48px, 7vh, 72px); }
+  body.zen .verse .ar { font-size: clamp(24px, 3.4vh, 34px); }
+}
+/* focus view: shortcuts and app bundles share one row, and the prayer cells sit flat on short screens */
+body.zen #v-today { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: center; gap: 12px; }
+body.zen #v-today[hidden] { display: none; }
+body.zen #v-today > .links-row, body.zen #v-today > .mixes { margin: 0; min-width: 0; }
+body.zen #v-today > .links-row[hidden] + .mixes, body.zen #v-today > .links-row:empty + .mixes { grid-column: 1 / -1; }
+body.zen #v-today > .canvas { grid-column: 1 / -1; align-self: stretch; }
+body.zen .shelf-head { display: none; }
+@media (max-height: 980px) {
+  body.zen .pcell { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 10px; }
+  body.zen .pcell .dot { width: 14px; height: 14px; }
+  body.zen .pcell .pname { flex: 1; }
+  body.zen .pcell .ptime { flex-basis: 100%; font-size: 16px; }
+}
