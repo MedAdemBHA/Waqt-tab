@@ -965,3 +965,27 @@ body.zen .tb-text { text-align: start; font-size: 18px; }
 .side-drawer .lvl-bar { background: var(--surface-2); }
 body.zen .pomo-lvl, body.zen .pomo-lens { display: none; }
 .mascot { width: 76px; height: 76px; margin-block: -6px; }
+
+/* ---------- header icons: gear, live theme, focus viewfinder ---------- */
+.hb svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.hb:focus { outline: none; }
+.hb:focus-visible { outline: 2.5px solid var(--blue); outline-offset: 3px; }
+.ic-gear { transition: transform .6s var(--spring); }
+#settingsBtn:hover .ic-gear { transform: rotate(90deg); }
+.ic-theme g { transition: opacity .25s var(--ease), transform .45s var(--spring); transform-origin: 12px 12px; opacity: 0; transform: rotate(-90deg) scale(.6); }
+#themeBtn[data-t="light"] .t-light, #themeBtn[data-t="dark"] .t-dark, #themeBtn[data-t="auto"] .t-auto { opacity: 1; transform: none; }
+.ic-theme .fill { fill: currentColor; stroke: none; }
+.ic-theme .star { stroke-width: 1.6; }
+#themeBtn:hover .t-light { transform: rotate(45deg); }
+#themeBtn:hover .t-dark { transform: rotate(-15deg); }
+#themeBtn:hover .t-auto { transform: rotate(180deg); }
+#themeBtn.spin svg { animation: ic-spin .5s var(--spring); }
+@keyframes ic-spin { from { transform: rotate(-120deg) scale(.7); } }
+.ic-zen path { transition: transform .3s var(--spring); }
+#zenBtn:hover .c1, #zenBtn[aria-pressed="true"] .c1 { transform: translate(1.5px, 1.5px); }
+#zenBtn:hover .c2, #zenBtn[aria-pressed="true"] .c2 { transform: translate(-1.5px, 1.5px); }
+#zenBtn:hover .c3, #zenBtn[aria-pressed="true"] .c3 { transform: translate(-1.5px, -1.5px); }
+#zenBtn:hover .c4, #zenBtn[aria-pressed="true"] .c4 { transform: translate(1.5px, -1.5px); }
+.ic-zen .dot { fill: currentColor; stroke: none; transition: transform .3s var(--spring); transform-origin: 12px 12px; }
+#zenBtn[aria-pressed="true"] .dot { transform: scale(1.35); }
+@media (prefers-reduced-motion: reduce) { .hb svg, .hb svg * { transition: none !important; animation: none !important; } }

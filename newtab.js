@@ -154,6 +154,7 @@ const addDays = (key, n) => { const [y, m, d] = key.split("-").map(Number); retu
 function applyTheme() {
   const t = S().theme;
   if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  const b = $("#themeBtn"); if (b) { if (b.dataset.t && b.dataset.t !== (t || "auto")) flash(b, "spin"); b.dataset.t = t || "auto"; }
 }
 function applyLang() {
   document.documentElement.lang = locale();
