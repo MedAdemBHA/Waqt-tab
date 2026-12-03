@@ -1381,3 +1381,7 @@ body.zen #pomo .bigplay { width: 46px; height: 46px; }
 .fst-ocean { background: linear-gradient(#1D3A6B 0 55%, #3E5FA8 55% 72%, #1D2766 72%); }
 .fst-stars { background: radial-gradient(circle at 70% 28%, #F6E7C8 0 12%, transparent 14%), linear-gradient(#0B1030 0 60%, #2E3577 60% 78%, #0E1440 78%); }
 .fst-paper { background: linear-gradient(#F7EBD6 0 42%, #E3B98F 42% 66%, #D9643A 66% 74%, #D9C3A0 74%); }
+
+/* painted canvas scenes (scenes.js) */
+.riso-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.riso .jr-tex, #pomo .jr-tex { opacity: .28; }
