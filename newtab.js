@@ -1144,7 +1144,11 @@ const A = {
   "ath-prev": () => { if (athView.i > 0) { athView.i--; renderAthModal(); } },
   "ath-next": () => { if (athView.i < athList(athView.kind).length - 1) { athView.i++; renderAthModal(); const y = athList(athView.kind)[athView.i]; if (y.q && !athQ[y.q]) athLoadQ(y.q).then(renderAthModal); } },
   "ath-tap": () => athTap(),
-  "ath-reset": () => { const k = athView.kind; athList(k).forEach((x, i) => delete ath.c[`${k}:${i}`]); delete ath.done[k]; athSave(); athView.i = 0; renderAthModal(); renderAthkar(); },
+  "tb-tap": el => { athFresh(); const id = el.dataset.id, x = tbList().find(y => y.id === id); ath.t[id] = (ath.t[id] || 0) + 1; athSave(); navigator.vibrate?.(8); renderAthkar(); flash(`.tb-chip .tb-tap[data-id="${id}"]`, "tick"); if (x && ath.t[id] === x.n) toast(T("ath_all_done")); },
+  "tb-undo": el => { const id = el.dataset.id; ath.t[id] = Math.max(0, (ath.t[id] || 0) - 1); athSave(); renderAthkar(); },
+  "tb-add": () => { athAdding = !athAdding; renderAthkar(); $("#tbText")?.focus(); },
+  "tb-del": el => { S().tasbih = tbList().filter(x => x.id !== el.dataset.id); save(); renderAthkar(); },
+  "ath-reset": () => { const k = athKey(athView.kind); athList(athView.kind).forEach((x, i) => delete ath.c[`${k}:${i}`]); delete ath.done[k]; athSave(); athView.i = 0; renderAthModal(); renderAthkar(); },
   "athan-test": async () => {
     if (!EXT) return toast(T("test_notif_ext"));
     const r = await send({ type: "test-prayer" });
@@ -1239,6 +1243,11 @@ document.addEventListener("submit", e => {
     if (!list || !/^[\w-]+$/.test(list)) { toast(T("yt_bad")); return; }
     send({ type: "yt-add", list }); $("#ytUrl").value = ""; toast(T("yt_added"));
   }
+  if (k === "tasbih") {
+    const ar = $("#tbText").value.trim().slice(0, 120), n = Math.max(1, Math.min(10000, Number($("#tbN").value) || 33));
+    if (ar) { S().tasbih = [...tbList(), { id: "own" + Date.now().toString(36), ar, n, own: true }]; save(); athAdding = false; renderAthkar(); }
+    return;
+  }
   if (k === "onboard") {
     const s = S(); s.name = $("#obName").value.trim().slice(0, 30);
     const c = P.CITIES.find(x => x[0] === $("#obCity").value);
@@ -1301,19 +1310,47 @@ $("#themeBtn").addEventListener("click", () => {
 });
 
 // ---------- athkar: morning, evening, after prayer ----------
-let ath = { day: "", c: {}, done: {} }, athQ = {}, athView = null, athCardKind = "", athT;
+let ath = { day: "", c: {}, done: {}, hist: {}, t: {} }, athQ = {}, athView = null, athCardKind = "", athT, athAdding = false;
 const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-const ATH_KINDS = [["morning", "☀️"], ["evening", "🌙"], ["prayer", "🕌"]];
+const ATH_KINDS = [["morning", "☀️"], ["evening", "🌙"], ["prayer", "🕌"], ["tasbih", "📿"]];
 const athList = k => MZ_ATHKAR[k] || [];
-const athCount = (k, i) => ath.c[`${k}:${i}`] || 0;
+// The prayer whose time we are in (before Fajr: still Isha). After-prayer athkar count once per prayer.
+function athPrayer(now = new Date()) { const t = prayerDay(now); let cur = "isha"; for (const [k] of P.PRAYERS) if (t[k] <= now) cur = k; return cur; }
+const athKey = k => (k === "prayer" ? `prayer@${athPrayer()}` : k);
+const athCount = (k, i) => ath.c[`${athKey(k)}:${i}`] || 0;
 const athDoneN = k => athList(k).filter((x, i) => athCount(k, i) >= x.n).length;
-function athFresh() { const d = mzDayKey(); if (ath.day !== d) ath = { day: d, c: {}, done: {} }; }
+function athFresh() { const d = mzDayKey(); if (ath.day !== d) ath = { day: d, c: {}, done: {}, hist: ath.hist || {}, t: {} }; ath.hist ||= {}; ath.t ||= {}; }
+// Morning and evening both read, day after day.
+function athStreak() {
+  let n = 0; const d = new Date(); const full = k => ath.hist[k]?.m && ath.hist[k]?.e;
+  if (!full(mzDayKey(d))) d.setDate(d.getDate() - 1);
+  while (full(mzDayKey(d)) && n < 999) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function athMark(kind) {
+  if (kind !== "morning" && kind !== "evening") return;
+  const k = mzDayKey(); ath.hist[k] = { ...(ath.hist[k] || {}), [kind[0]]: 1 };
+  const keys = Object.keys(ath.hist).sort(); while (keys.length > 90) delete ath.hist[keys.shift()];
+}
 function athSave() { clearTimeout(athT); athT = setTimeout(() => store.set({ athkar: ath }), 250); }
 function athSuggest() {
-  const now = new Date(), t = prayerDay(now);
-  if (now >= t.fajr && now < t.dhuhr) return "morning";
-  if (now >= t.asr && now < t.isha) return "evening";
-  return "prayer";
+  const now = new Date(), t = prayerDay(now), full = k => athDoneN(k) === athList(k).length;
+  const since = now - t[athPrayer(now)], morning = now >= t.fajr && now < t.dhuhr, evening = now >= t.asr && now < t.isha;
+  if (since >= 0 && since < 40 * 60000 && !full("prayer")) return "prayer"; // just after a prayer
+  if (morning && !full("morning")) return "morning";
+  if (evening && !full("evening")) return "evening";
+  if (!full("prayer")) return "prayer";
+  return morning ? "morning" : evening ? "evening" : "prayer";
+}
+// One line that says why this list, and what comes next.
+function athContext(k) {
+  const now = new Date(), t = prayerDay(now), done = athDoneN(k) === athList(k).length, at = d => fmt(d);
+  if (k === "prayer") { const p = athPrayer(now), ago = now - t[p]; return T("ath_ctx_after", { p: pName(p), t: ago > 0 ? countText(ago) : "" }); }
+  const [from, to] = k === "morning" ? ["fajr", "dhuhr"] : ["asr", "isha"];
+  if (now < t[from]) return T("ath_ctx_from", { p: pName(from), time: at(t[from]) });
+  if (now < t[to] && !done) return T("ath_ctx_until", { p: pName(to), t: countText(t[to] - now) });
+  if (done && k === "morning") return T("ath_ctx_next", { k: T("ath_morning_s"), n: T("ath_evening_s"), time: at(t.asr) });
+  return done ? T("ath_done_today") : T("ath_ctx_late");
 }
 async function athLoadQ(q) {
   if (athQ[q]) return athQ[q];
@@ -1331,18 +1368,45 @@ function athText(x) {
   return (x.q.includes(":") ? "" : `<span class="ath-basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</span>`) + parts.map(p => `${esc(p.t)} <span class="ayah-no">${digitsAr(p.n)}</span>`).join(" ");
 }
 const digitsAr = n => String(n).replace(/\d/g, d => AR_DIGITS[d]);
+// Tasbih: free counters for salawat, istighfar and your own duas.
+const TB_DEFAULT = [
+  { id: "salawat", ar: "اللهم صلِّ وسلِّم على نبينا محمد", n: 100 },
+  { id: "istighfar", ar: "أستغفر الله وأتوب إليه", n: 100 },
+  { id: "subhan", ar: "سبحان الله وبحمده", n: 100 },
+  { id: "tahlil", ar: "لا إله إلا الله", n: 100 },
+  { id: "hawqala", ar: "لا حول ولا قوة إلا بالله", n: 33 },
+];
+const tbList = () => (Array.isArray(S().tasbih) ? S().tasbih : TB_DEFAULT);
+function renderTasbih() {
+  const list = tbList(), total = list.reduce((a, x) => a + (ath.t[x.id] || 0), 0);
+  return `<div class="tb-grid">${list.map(x => { const c = ath.t[x.id] || 0, pct = Math.min(100, c / x.n * 100);
+    return `<div class="tb-chip ${c >= x.n ? "full" : ""}" style="--p:${pct}%"><button class="tb-tap" data-act="tb-tap" data-id="${esc(x.id)}" lang="ar" dir="rtl"><span>${esc(x.ar)}</span><b><bdi>${esc(digits(c))}</bdi><small>/${esc(digits(x.n))}</small></b></button>${c ? `<button class="tb-undo" data-act="tb-undo" data-id="${esc(x.id)}" aria-label="−1" title="−1">−</button>` : ""}${x.own ? `<button class="tb-del" data-act="tb-del" data-id="${esc(x.id)}" aria-label="${esc(T("delete"))}" title="${esc(T("delete"))}">✕</button>` : ""}</div>`; }).join("")}</div>
+    ${athAdding ? `<form class="tb-form" data-form="tasbih"><input id="tbText" lang="ar" dir="auto" maxlength="120" required placeholder="${esc(T("tb_ph"))}"><input id="tbN" type="number" min="1" max="10000" value="33" aria-label="${esc(T("tb_goal"))}"><button class="btn small primary">${esc(T("add"))}</button><button type="button" class="btn small ghost" data-act="tb-add">✕</button></form>`
+      : `<div class="tb-foot"><span class="muted">${esc(T("tb_today", { n: digits(total) }))}</span><button class="btn small ghost" data-act="tb-add">${esc(T("tb_add"))}</button></div>`}`;
+}
 function renderAthkar() {
   if (!W().athkar) return; athFresh();
-  const sug = athSuggest(), k = athCardKind || sug;
+  if (athCardKind === "tasbih") {
+    const list = tbList(), full = list.filter(x => (ath.t[x.id] || 0) >= x.n).length;
+    $("#athkar").innerHTML = `
+    <div class="ath-top">
+      <div><span class="sticker s-lilac">📿 ${esc(T("athkar"))}</span><h3>${esc(T("ath_tasbih"))}</h3><p class="ath-ctx">${esc(T("tb_hint"))}</p></div>
+      <div class="ath-ring" style="--p:${Math.round(full / list.length * 100)}"><b><bdi>${digits(full)}/${digits(list.length)}</bdi></b></div>
+    </div>
+    <div class="ath-tabs seg" role="tablist">${ATH_KINDS.map(([v, e]) => `<button role="tab" data-act="ath-card" data-kind="${v}" aria-selected="${v === "tasbih"}">${e} ${esc(T("ath_short_" + v))}</button>`).join("")}</div>
+    ${renderTasbih()}`;
+    return;
+  }
+  const sug = athSuggest(), k = athCardKind || sug, streak = athStreak();
   const list = athList(k), done = athDoneN(k), total = list.length, pct = Math.round(done / total * 100);
   const next = list.findIndex((x, i) => athCount(k, i) < x.n), nx = list[next];
   $("#athkar").innerHTML = `
     <div class="ath-top">
-      <div><span class="sticker s-lilac">📿 ${esc(T("athkar"))}</span><h3>${esc(T("ath_" + k))}</h3></div>
-      <div class="ath-ring" style="--p:${pct}"><b><bdi>${done}/${total}</bdi></b></div>
+      <div><span class="sticker s-lilac">📿 ${esc(T("athkar"))}</span>${streak > 1 ? ` <span class="ath-streak">🔥 ${esc(T("ath_streak", { n: digits(streak) }))}</span>` : ""}<h3>${esc(T("ath_" + k))}</h3><p class="ath-ctx">${esc(athContext(k))}</p></div>
+      <div class="ath-ring" style="--p:${pct}"><b><bdi>${digits(done)}/${digits(total)}</bdi></b></div>
     </div>
-    <div class="ath-tabs seg" role="tablist">${ATH_KINDS.map(([v, e]) => `<button role="tab" data-act="ath-card" data-kind="${v}" aria-selected="${v === k}">${e} ${esc(T("ath_short_" + v))}${athDoneN(v) === athList(v).length ? " ✓" : ""}</button>`).join("")}</div>
-    ${nx ? `<button class="ath-peek" data-act="ath-open" data-kind="${k}" data-i="${next}" lang="ar" dir="rtl"><span>${nx.q ? esc(nx[S().lang === "fr" ? "fr" : "en"]) : esc(nx.ar)}</span><em>×${nx.n}</em></button>`
+    <div class="ath-tabs seg" role="tablist">${ATH_KINDS.map(([v, e]) => `<button role="tab" data-act="ath-card" data-kind="${v}" aria-selected="${v === k}">${e} ${esc(T("ath_short_" + v))}${v !== "tasbih" && athDoneN(v) === athList(v).length ? " ✓" : ""}${v === sug && v !== k ? ` <i class="ath-now" title="${esc(T("ath_now"))}"></i>` : ""}</button>`).join("")}</div>
+    ${nx ? `<button class="ath-peek" data-act="ath-open" data-kind="${k}" data-i="${next}" lang="ar" dir="rtl"><span>${nx.q ? esc(nx[S().lang === "fr" ? "fr" : "en"]) : esc(nx.ar)}</span><em>${athCount(k, next) ? `${digits(athCount(k, next))}/` : "×"}${digits(nx.n)}</em></button>`
          : `<p class="ath-complete">✓ ${esc(T("ath_all_done"))}</p>`}
     <button class="btn primary ath-go" data-act="ath-open" data-kind="${k}" data-i="${Math.max(0, next)}">${esc(done ? (nx ? T("ath_continue") : T("ath_again")) : T("ath_start"))}${k === sug ? "" : ` · ${esc(T("ath_" + k))}`}</button>`;
 }
@@ -1381,11 +1445,11 @@ function renderAthModal() {
     <p class="ath-hint mono-label">${esc(T("ath_hint"))} · <button class="link-btn" data-act="ath-reset">${esc(T("ath_reset"))}</button></p>`;
 }
 function athTap() {
-  if (!athView) return; const { kind, i } = athView, list = athList(kind), x = list[i], key = `${kind}:${i}`;
+  if (!athView) return; const { kind, i } = athView, list = athList(kind), x = list[i], key = `${athKey(kind)}:${i}`;
   if ((ath.c[key] || 0) >= x.n) { if (i < list.length - 1) { athView.i++; renderAthModal(); } return; }
   ath.c[key] = (ath.c[key] || 0) + 1; athSave(); navigator.vibrate?.(8);
   if (ath.c[key] >= x.n) {
-    if (athDoneN(kind) === list.length) { ath.done[kind] = true; athSave(); toast(T("ath_all_done")); }
+    if (athDoneN(kind) === list.length) { ath.done[athKey(kind)] = true; athMark(kind); athSave(); toast(T("ath_all_done")); }
     renderAthModal(); flash(".ath-tap", "pop");
     if (i < list.length - 1) setTimeout(() => { if (athView?.kind === kind && athView.i === i) { athView.i++; renderAthModal(); const y = list[athView.i]; if (y.q && !athQ[y.q]) athLoadQ(y.q).then(renderAthModal); } }, 450);
   } else { renderAthModal(); flash(".ath-tap", "tick"); }
@@ -1467,7 +1531,7 @@ fancyAll(document);
 // ---------- boot ----------
 (async () => {
   const r = await store.get(["mz", "pomo", "yt", "stats", "verse", "prayed", "wird", "notes", "athkar", "athkarQ"]);
-  if (r.athkar?.day) ath = { c: {}, done: {}, ...r.athkar }; if (r.athkarQ) athQ = r.athkarQ;
+  if (r.athkar?.day) ath = { c: {}, done: {}, hist: {}, t: {}, ...r.athkar }; if (r.athkarQ) athQ = r.athkarQ;
   notes = Array.isArray(r.notes) ? r.notes : [];
   mz = normalize(r.mz);
   pomo = { ...MZ_POMO, ...(r.pomo || {}) }; yt = r.yt || {}; stats = r.stats || {}; prayed = r.prayed || {};
@@ -1484,7 +1548,7 @@ fancyAll(document);
     if (ch.stats) { stats = ch.stats.newValue || {}; renderPomo(); }
     if (ch.prayed) { prayed = ch.prayed.newValue || {}; renderHero(); renderWird(); }
     if (ch.notes) { notes = ch.notes.newValue || []; renderSubbar(); if (S().view === "journal" && !$("#overlay").children.length && document.activeElement?.id !== "jq") renderJournal(); }
-    if (ch.athkar && ch.athkar.newValue) { ath = { c: {}, done: {}, ...ch.athkar.newValue }; renderAthkar(); if (athView) renderAthModal(); }
+    if (ch.athkar && ch.athkar.newValue) { ath = { c: {}, done: {}, hist: {}, t: {}, ...ch.athkar.newValue }; renderAthkar(); if (athView) renderAthModal(); }
     if (ch.wird) { wird = { ...MZ_WIRD, ...(ch.wird.newValue || {}) }; renderWird(); }
     if (ch.mz && ch.mz.newValue && ch.mz.newValue._w !== myWrite) {
       mz = normalize(ch.mz.newValue);

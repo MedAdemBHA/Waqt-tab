@@ -302,3 +302,13 @@ Object.assign(MZ_I18N.ar, { date_lang: "لغة التاريخ", dl_auto: "مثل
 Object.assign(MZ_I18N.en, { chime: "Bell when a session ends" });
 Object.assign(MZ_I18N.fr, { chime: "Cloche à la fin d'une session" });
 Object.assign(MZ_I18N.ar, { chime: "جرس عند انتهاء الجلسة" });
+
+Object.assign(MZ_I18N.en, { ath_short_tasbih: "Tasbih", ath_tasbih: "Tasbih counter", tb_hint: "Tap a line to count. It starts again tomorrow.", tb_today: "{n} today", tb_add: "+ Add a dhikr or dua", tb_ph: "Your dhikr or dua", tb_goal: "Goal",
+  ath_ctx_after: "After {p} · {t} ago", ath_ctx_from: "From {p} at {time}", ath_ctx_until: "Until {p} · {t} left", ath_ctx_next: "{k} done · {n} from Asr at {time}", ath_ctx_late: "Its time has passed, you can still read it",
+  ath_done_today: "Done today", ath_morning_s: "Morning", ath_evening_s: "evening", ath_streak: "{n} days", ath_now: "Right now" });
+Object.assign(MZ_I18N.fr, { ath_short_tasbih: "Tasbih", ath_tasbih: "Compteur de tasbih", tb_hint: "Touchez une ligne pour compter. Remis à zéro demain.", tb_today: "{n} aujourd'hui", tb_add: "+ Ajouter un dhikr ou une invocation", tb_ph: "Votre dhikr ou invocation", tb_goal: "Objectif",
+  ath_ctx_after: "Après {p} · il y a {t}", ath_ctx_from: "À partir de {p}, {time}", ath_ctx_until: "Jusqu'à {p} · encore {t}", ath_ctx_next: "{k} fait · {n} dès Asr, {time}", ath_ctx_late: "Le moment est passé, vous pouvez quand même le lire",
+  ath_done_today: "Fait aujourd'hui", ath_morning_s: "Matin", ath_evening_s: "soir", ath_streak: "{n} jours", ath_now: "Maintenant" });
+Object.assign(MZ_I18N.ar, { ath_short_tasbih: "تسبيح", ath_tasbih: "السبحة", tb_hint: "اضغط على الذكر للعدّ. يبدأ من جديد غدًا.", tb_today: "{n} اليوم", tb_add: "+ أضف ذكرًا أو دعاءً", tb_ph: "ذكرك أو دعاؤك", tb_goal: "الهدف",
+  ath_ctx_after: "بعد صلاة {p} · منذ {t}", ath_ctx_from: "يبدأ مع {p} الساعة {time}", ath_ctx_until: "حتى {p} · بقي {t}", ath_ctx_next: "{k} تمّت · {n} من العصر الساعة {time}", ath_ctx_late: "فات وقتها، ويمكنك قراءتها",
+  ath_done_today: "تمّت اليوم", ath_morning_s: "أذكار الصباح", ath_evening_s: "أذكار المساء", ath_streak: "{n} أيام", ath_now: "الآن" });
