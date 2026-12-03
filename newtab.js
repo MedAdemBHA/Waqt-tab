@@ -1430,7 +1430,24 @@ function openSettings(focus) {
         <span class="mono-label muted">${esc(T("keys_help"))}</span>
       </div>
     </div></div></aside>`;
+  settingsNav();
   if (focus) setTimeout(() => { const el = $(focus); el?.scrollIntoView({ block: "start" }); $(".sp-name", el)?.focus(); }, 30);
+}
+// A row of section chips above the settings, so any section is one tap away; the chip of the section in view lights up.
+function settingsNav() {
+  const body = $("#overlay .drawer-body"); if (!body) return;
+  const secs = $$(".drawer-body > .section");
+  secs.forEach((s, i) => { if (!s.id) s.id = "setSec" + i; });
+  const nav = document.createElement("nav"); nav.className = "set-nav"; nav.setAttribute("aria-label", T("settings"));
+  nav.innerHTML = secs.map(s => `<button type="button" data-act="set-jump" data-to="${s.id}">${esc(($("h3", s)?.textContent || "").split(" · ")[0])}</button>`).join("");
+  body.before(nav);
+  const mark = () => {
+    const top = body.getBoundingClientRect().top + 40;
+    let cur = secs[0]; for (const s of secs) if (s.getBoundingClientRect().top <= top) cur = s;
+    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 4) cur = secs[secs.length - 1];
+    $$("button", nav).forEach(b => { const on = b.dataset.to === cur?.id; if (on && b.getAttribute("aria-current") !== "true") b.scrollIntoView({ block: "nearest", inline: "nearest" }); b.setAttribute("aria-current", on); });
+  };
+  body.addEventListener("scroll", mark, { passive: true }); mark();
 }
 function closeOverlay() {
   const o = $("#overlay"); if (!o.children.length) return;
@@ -1502,18 +1519,45 @@ function mergeSetup(d) {
 }
 
 // ---------- onboarding ----------
-function showOnboarding() {
-  $("#overlay").classList.remove("closing"), $("#overlay").innerHTML = `<div class="onboard"><form class="card" data-form="onboard">
-    <span class="sticker s-yellow tilt corner">NEW</span>
-    <div class="seg" role="group">${[["en", "English"], ["fr", "Français"], ["ar", "العربية"]].map(([v, l]) => `<button type="button" data-act="ob-lang" data-lang="${v}" aria-pressed="${S().lang === v}">${l}</button>`).join("")}</div>
-    <h2>${esc(T("ob_title"))}</h2>
-    <p class="muted" style="margin:0">${esc(T("ob_text"))}</p>
-    <label class="field">${esc(T("ob_name"))}<input type="text" id="obName" maxlength="30" value="${esc(S().name)}"></label>
-    <label class="field">${esc(T("ob_city"))}<select id="obCity">${cityOptions(S().city)}</select></label>
-    <button type="button" class="btn" data-act="ob-locate">${esc(T("ob_locate"))}</button>
-    <button class="btn primary big">${esc(T("ob_start"))}</button>
+// First run: three short steps (hello, your place, what to show). Nothing is required; every step can be skipped with Next.
+let obStep = 0;
+const OB_PRESETS = {
+  all: { links: true, mixes: true, verse: true, athkar: true, wird: true, timer: true, today: true },
+  faith: { links: true, mixes: false, verse: true, athkar: true, wird: true, timer: false, today: false },
+  focus: { links: true, mixes: true, verse: true, athkar: false, wird: false, timer: true, today: true },
+};
+let obPreset = "all";
+function obKeep() {
+  const n = $("#obName"); if (n) S().name = n.value.trim().slice(0, 30);
+  const c = P.CITIES.find(x => x[0] === $("#obCity")?.value);
+  if (c) { const s = S(); s.city = c[0]; s.lat = c[1]; s.lng = c[2]; s.method = c[3]; }
+}
+function showOnboarding(step = obStep) {
+  obStep = Math.max(0, Math.min(2, step));
+  const dots = [0, 1, 2].map(i => `<i class="${i === obStep ? "on" : i < obStep ? "done" : ""}"></i>`).join("");
+  const body = [
+    () => `<div class="seg" role="group">${[["en", "English"], ["fr", "Français"], ["ar", "العربية"]].map(([v, l]) => `<button type="button" data-act="ob-lang" data-lang="${v}" aria-pressed="${S().lang === v}">${l}</button>`).join("")}</div>
+      <h2>${esc(T("ob_title"))}</h2>
+      <p class="muted ob-text">${esc(T("ob_text1"))}</p>
+      <label class="field">${esc(T("ob_name"))}<input type="text" id="obName" maxlength="30" value="${esc(S().name)}" placeholder="${esc(T("ob_name_ph"))}"></label>`,
+    () => `<h2>${esc(T("ob_place"))}</h2>
+      <p class="muted ob-text">${esc(T("ob_place_s"))}</p>
+      <button type="button" class="btn ob-locate" data-act="ob-locate">${esc(T("ob_locate"))}</button>
+      <div class="ob-or"><span>${esc(T("ob_or"))}</span></div>
+      <label class="field">${esc(T("ob_city"))}<select id="obCity">${cityOptions(S().city)}</select></label>`,
+    () => `<h2>${esc(T("ob_show"))}</h2>
+      <p class="muted ob-text">${esc(T("ob_show_s"))}</p>
+      <div class="ob-presets" role="radiogroup">${["all", "faith", "focus"].map(k => `<button type="button" role="radio" class="ob-preset" data-act="ob-preset" data-k="${k}" aria-checked="${obPreset === k}">
+        <span class="ob-ico">${{ all: "✨", faith: "🕌", focus: "🎯" }[k]}</span><span><b>${esc(T("ob_p_" + k))}</b><small>${esc(T("ob_p_" + k + "_s"))}</small></span></button>`).join("")}</div>`,
+  ][obStep]();
+  $("#overlay").classList.remove("closing"), $("#overlay").innerHTML = `<div class="onboard"><form class="card ob-card" data-form="onboard">
+    <div class="ob-top"><div class="ob-dots" aria-label="${esc(T("ob_step", { n: digits(obStep + 1), t: digits(3) }))}">${dots}</div>
+      ${obStep < 2 ? `<button type="button" class="ob-skip" data-act="ob-skip">${esc(T("ob_skip"))}</button>` : ""}</div>
+    ${body}
+    <div class="ob-nav">${obStep ? `<button type="button" class="btn" data-act="ob-back">${esc(T("ob_back"))}</button>` : "<span></span>"}
+      ${obStep < 2 ? `<button type="button" class="btn primary big" data-act="ob-next">${esc(T("ob_next"))}</button>` : `<button class="btn primary big">${esc(T("ob_start"))}</button>`}</div>
   </form></div>`;
-  setTimeout(() => $("#obName")?.focus(), 50);
+  setTimeout(() => (obStep === 0 ? $("#obName") : $(".ob-card .btn.primary"))?.focus(), 50);
 }
 
 // ---------- render & tick ----------
@@ -1560,7 +1604,12 @@ const A = {
     save(); renderSubbar(); renderView(); openSettings("#spacesSection");
   },
   lang: el => setLang(el.dataset.lang),
-  "ob-lang": el => { trFollow(el.dataset.lang); S().lang = el.dataset.lang; S().name = $("#obName")?.value || S().name; applyLang(); renderAll(); showOnboarding(); },
+  "ob-lang": el => { trFollow(el.dataset.lang); S().lang = el.dataset.lang; obKeep(); applyLang(); renderAll(); showOnboarding(); },
+  "ob-next": () => { obKeep(); showOnboarding(obStep + 1); },
+  "ob-back": () => { obKeep(); showOnboarding(obStep - 1); },
+  "ob-skip": () => { obKeep(); showOnboarding(2); },
+  "ob-preset": el => { obPreset = el.dataset.k; $$(".ob-preset").forEach(b => b.setAttribute("aria-checked", b === el)); },
+  "set-jump": el => { const t = document.getElementById(el.dataset.to); t?.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" }); },
   tab: el => { todayTab = el.dataset.tab; renderToday(); (todayTab === "notes" ? $("#notesArea") : $("#taskInput"))?.focus(); },
   pray: el => togglePrayed(el.dataset.key),
   "verse-play": playAyah,
@@ -1653,7 +1702,7 @@ const A = {
   "idea-del": el => { if (!confirm(T("delete_idea_q"))) return; SP().ideas = SP().ideas.filter(x => x.id !== el.dataset.id); save(); closeOverlay(); renderSubbar(); renderIdeas(); },
   "yt-track": el => send({ type: "yt-track", list: el.dataset.id }), "yt-dismiss": el => send({ type: "yt-dismiss", list: el.dataset.id }), "yt-remove": el => send({ type: "yt-remove", list: el.dataset.id }),
   locate: () => locate(() => { if ($(".drawer")) openSettings(); }),
-  "ob-locate": () => locate(() => { const sel = $("#obCity"); if (sel) sel.innerHTML = cityOptions("My location"); }),
+  "ob-locate": () => locate(() => { const sel = $("#obCity"); if (sel) sel.innerHTML = cityOptions("My location"); $(".ob-locate")?.classList.add("ok"); }),
   export: () => {
     const blob = new Blob([JSON.stringify({ app: "waqt", version: 5, mz, yt, stats, prayed, wird, notes }, null, 2)], { type: "application/json" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `waqt-backup-${mzDayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -1719,9 +1768,8 @@ document.addEventListener("submit", e => {
     return;
   }
   if (k === "onboard") {
-    const s = S(); s.name = $("#obName").value.trim().slice(0, 30);
-    const c = P.CITIES.find(x => x[0] === $("#obCity").value);
-    if (c) { s.city = c[0]; s.lat = c[1]; s.lng = c[2]; s.method = c[3]; }
+    if (obStep < 2) { obKeep(); showOnboarding(obStep + 1); return; }
+    const s = S(); Object.assign(s.widgets, OB_PRESETS[obPreset] || {});
     s.setup = true; save(); send({ type: "settings-changed" }); closeOverlay(); renderAll();
   }
 });
