@@ -11,7 +11,8 @@
       wird: { on: true, goal: 10, remindAt: "21:00", days: 40 },
       sound: { volume: 0.8, ambient: "off", chime: true, tick: false }, fsTheme: "journey", jrView: "auto", fsFace: "ring", pageBg: "journey", music: { url: "" },
       athan: { on: true, voice: "a1" },
-      widgets: { links: true, mixes: true, verse: true, timer: true, today: true, wird: true, youtube: false, athkar: true },
+      widgets: { links: true, mixes: true, verse: true, timer: true, today: true, wird: true, youtube: false, athkar: true, body: true },
+      waterGoal: 8, waterEvery: 60, stretchEvery: 45,
       // Prayer by prayer: play the athan, send the alert.
       perPrayer: { fajr: { athan: true, notify: true }, dhuhr: { athan: true, notify: true }, asr: { athan: true, notify: true }, maghrib: { athan: true, notify: true }, isha: { athan: true, notify: true } },
       athkar: { remind: true, morningAfter: 15, eveningAfter: 15 },

@@ -48,6 +48,7 @@ const store = {
 };
 
 // ---------- state ----------
+let body = {}; // { [day]: { water, stretch }, lastWater, lastStretch, snoozeW, snoozeS }
 let mz, pomo, yt = {}, stats = {}, prayed = {}, wird, verse = null, notes = [], myWrite = "", saveT;
 let todayTab = "tasks", addingLink = false, reminderShift = 0;
 const S = () => mz.settings, W = () => mz.settings.widgets;
@@ -688,7 +689,75 @@ function streak() {
   while (wirdDay(d).met && n < 3650) { n++; d = addDays(d, -1); }
   return n;
 }
-let wirdOpen = false;
+let wirdOpen = true;
+// ---------- body: water + stretch ----------
+let bodyMine = false, bodyKey = "", bodyOpenedAt = Date.now(), bodyDueAt = {};
+function saveBody() {
+  const keep = Object.keys(body).filter(k => /^\d{4}-\d\d-\d\d$/.test(k)).sort().slice(0, -60); keep.forEach(k => delete body[k]);
+  bodyMine = true; store.set({ body }).finally(() => setTimeout(() => (bodyMine = false), 50));
+}
+function bodyLog(kind, n) {
+  const k = mzDayKey(), d = body[k] ||= { water: 0, stretch: 0 };
+  d[kind] = Math.max(0, (d[kind] || 0) + n);
+  if (n > 0) { body[kind === "water" ? "lastWater" : "lastStretch"] = Date.now(); delete body[kind === "water" ? "snoozeW" : "snoozeS"]; }
+  saveBody(); renderBody(true); renderWird();
+  flash(`.bd-tab.${kind} .bd-face`, "bump");
+  if (n > 0 && kind === "water" && d.water === (Number(S().waterGoal) || 8)) toast(T("bd_water_goal"));
+}
+function bodyState() {
+  const now = Date.now(), k = mzDayKey(), d = body[k] || {}, s = S();
+  const sinceW = (now - Math.max(body.lastWater || 0, bodyOpenedAt)) / 60000, sinceS = (now - Math.max(body.lastStretch || 0, bodyOpenedAt)) / 60000;
+  const onBreak = pomo?.status === "running" && pomo.mode !== "focus";
+  const everyS = Number(s.stretchEvery) || 45, everyW = Number(s.waterEvery) || 60;
+  const dueS = now > (body.snoozeS || 0) && (sinceS >= everyS || (onBreak && sinceS >= 15));
+  const dueW = now > (body.snoozeW || 0) && sinceW >= everyW && (d.water || 0) < (Number(s.waterGoal) || 8);
+  // a due reminder opens for 30 s, then folds back to a pulsing tab
+  const peek = (k, due) => { if (!due) { delete bodyDueAt[k]; return false; } bodyDueAt[k] ||= now; return now - bodyDueAt[k] < 30000; };
+  return { water: d.water || 0, stretch: d.stretch || 0, goal: Number(s.waterGoal) || 8, inS: Math.max(0, Math.ceil(everyS - sinceS)), dueS, dueW, peekS: peek("s", dueS), peekW: peek("w", dueW) };
+}
+const BD_GLASS = p => `<svg class="bd-glass" viewBox="0 0 28 36" aria-hidden="true"><defs><clipPath id="bdCup"><path d="M4 3h20l-2.6 29a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1.8z"/></clipPath></defs><g clip-path="url(#bdCup)"><rect x="0" y="${(34 - 31 * p).toFixed(1)}" width="28" height="36" fill="#5ab8ff"/><path d="M0 ${(34 - 31 * p).toFixed(1)}q3.5-2 7 0t7 0 7 0 7 0v2H0z" fill="#9bd5ff"/></g><path d="M4 3h20l-2.6 29a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const BD_STRETCH = `<svg class="bd-man" viewBox="0 0 32 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="9" r="3.4"/><path d="M16 13v10M16 15l-8-10M16 15l8-10M16 23l-5 10M16 23l5 10"/></svg>`;
+function renderBody(force) {
+  let d = $("#bodyDock");
+  if (!mz || !W().body) { if (d) d.hidden = true; return; }
+  const st = bodyState(), key = JSON.stringify([st, S().lang, S().timerSide]);
+  if (d && !force && key === bodyKey) return; bodyKey = key;
+  if (!d) { d = document.createElement("aside"); d.id = "bodyDock"; d.className = "body-dock"; d.setAttribute("aria-label", T("bd_title")); document.body.append(d); }
+  d.hidden = false;
+  d.classList.toggle("left", S().timerSide !== "left"); d.classList.toggle("right", S().timerSide === "left");
+  const pct = Math.min(1, st.water / st.goal);
+  d.innerHTML = `
+    <section class="bd-tab water ${st.dueW ? "due" : ""} ${st.peekW ? "peek" : ""} ${pct >= 1 ? "met" : ""}">
+      <button class="bd-face" data-act="bd-water" data-n="1" title="${esc(T("bd_add"))}" aria-label="${esc(T("bd_add"))} · ${esc(T("bd_water_n", { n: st.water, g: st.goal }))}">
+        ${BD_GLASS(pct)}<b><bdi>${digits(st.water)}/${digits(st.goal)}</bdi></b><span class="bd-plus" aria-hidden="true">+</span>
+      </button>
+      <div class="bd-panel">
+        <strong>${esc(st.dueW ? T("bd_drink") : T("bd_water"))}</strong>
+        <span>${esc(T("bd_water_n", { n: digits(st.water), g: digits(st.goal) }))}</span>
+        <div class="bd-acts"><button class="bd-btn main" data-act="bd-water" data-n="1">${esc(T("bd_add"))}</button><button class="bd-btn" data-act="bd-water" data-n="-1" aria-label="−1">−</button>${st.dueW ? `<button class="bd-btn" data-act="bd-snooze" data-k="water">${esc(T("bd_snooze"))}</button>` : ""}</div>
+      </div>
+    </section>
+    <section class="bd-tab stretch ${st.dueS ? "due" : ""} ${st.peekS ? "peek" : ""}">
+      <button class="bd-face" data-act="bd-stretch" title="${esc(T("bd_stand"))}" aria-label="${esc(T("bd_stretch"))} · ${esc(T("bd_done"))}">
+        ${BD_STRETCH}<b><bdi>${st.dueS ? "!" : `${digits(st.inS)}${T("bd_m")}`}</bdi></b>
+      </button>
+      <div class="bd-panel">
+        <strong>${esc(st.dueS ? T("bd_stand") : T("bd_stretch"))}</strong>
+        <span>${esc(st.dueS ? T("bd_stand_sub") : T("bd_stretch_in", { m: digits(st.inS) }))} · ${esc(T("bd_stretch_n", { n: digits(st.stretch) }))}</span>
+        <div class="bd-acts"><button class="bd-btn main" data-act="bd-stretch">✓ ${esc(T("bd_done"))}</button>${st.dueS ? `<button class="bd-btn" data-act="bd-snooze" data-k="stretch">${esc(T("bd_snooze"))}</button>` : ""}</div>
+      </div>
+    </section>`;
+}
+function todayLegend(k) {
+  const q = dayParts(k), b = body[k] || {}, goal = Number(S().wird.goal) || 10, wg = Number(S().waterGoal) || 8;
+  const item = (cls, ic, label, val, pct) => `<span class="wl ${cls} ${pct >= 1 ? "ok" : ""}" style="--f:${Math.min(1, pct).toFixed(2)}" title="${esc(label)}"><i aria-hidden="true">${ic}</i><span>${esc(label)}</span><b><bdi>${val}</bdi></b></span>`;
+  return item("w", "📖", T("dp_wird"), `${digits(q.read)}/${digits(goal)}`, q.w)
+    + item("p", "🕌", T("dp_prayers"), `${digits(q.pr)}/${digits(5)}`, q.p)
+    + item("a", "☀️", T("dp_athkar"), `${digits(q.ath)}/${digits(2)}`, q.a)
+    + item("d", "📿", T("dp_dhikr"), `${digits(q.dh)}/${digits(DHIKR_GOAL)}`, q.d)
+    + (W().body ? item("h", "💧", T("bd_water"), `${digits(b.water || 0)}/${digits(wg)}`, (b.water || 0) / wg) : "")
+    + `<span class="wl-key"><i class="k full"></i>${esc(T("lg_full"))}<i class="k some"></i>${esc(T("lg_some"))}<i class="k miss"></i>${esc(T("lg_miss"))}</span>`;
+}
 function renderWird() {
   const el = $("#wirdRow"); if (!el) return;
   if (!W().wird) { el.hidden = true; return; }
@@ -724,7 +793,7 @@ function renderWird() {
     ${wirdOpen ? `<div class="wird-path">
       <div class="row" style="justify-content:space-between"><span class="mono-label">${esc(T("path", { n: digits(days), d: digits(dayIdx) }))}</span><span class="mono-label">★ ${digits(good)}/${digits(days)} · ${esc(T("good_days"))}</span></div>
       <div class="path-strip" style="--n:${Math.min(20, days)}">${cells}</div>
-      <span class="mono-label dim">${esc(T("path_hint4"))}</span>
+      <div class="wp-legend">${todayLegend(today)}</div>
     </div>` : ""}`;
 }
 function logPages(n) {
@@ -1665,7 +1734,12 @@ function openSettings(focus) {
         <button class="btn small" data-act="space-add" style="align-self:flex-start">${esc(T("add_space"))}</button>
       </div>
       <div class="section"><h3>${esc(T("show_on_page"))}</h3>
-        <div class="toggles">${["links", "mixes", "verse", "athkar", "wird", "timer", "today", "youtube"].map(k => chk("data-widget", k, w[k], T("w_" + k))).join("")}</div>
+        <div class="toggles">${["links", "mixes", "verse", "athkar", "wird", "timer", "today", "youtube", "body"].map(k => chk("data-widget", k, w[k], T("w_" + k))).join("")}</div>
+        <div class="form-row">
+          <label class="field">💧 ${esc(T("water_goal"))}<input type="number" min="1" max="20" data-set="waterGoal" value="${Number(s.waterGoal) || 8}"></label>
+          <label class="field">💧 ${esc(T("water_every"))}<input type="number" min="15" max="240" step="5" data-set="waterEvery" value="${Number(s.waterEvery) || 60}"></label>
+          <label class="field">🧘 ${esc(T("stretch_every"))}<input type="number" min="15" max="240" step="5" data-set="stretchEvery" value="${Number(s.stretchEvery) || 45}"></label>
+        </div>
         <div class="form-row">
           <label class="field">${esc(T("timer_place"))}<select data-set="timerDock">${opt("drawer", s.timerDock, T("timer_drawer"))}${opt("page", s.timerDock, T("timer_page"))}</select></label>
           <label class="field">${esc(T("timer_side"))}<select data-set="timerSide">${opt("right", s.timerSide, T("side_right"))}${opt("left", s.timerSide, T("side_left"))}</select></label>
@@ -1789,7 +1863,7 @@ function closeOverlay() {
 }
 function settingChanged(key, raw) {
   const s = S();
-  if (["lat", "lng", "focus", "short", "long", "alertMin", "asr"].includes(key)) { const v = Number(raw); if (!Number.isFinite(v)) return; s[key] = v; }
+  if (["lat", "lng", "focus", "short", "long", "alertMin", "asr", "waterGoal", "waterEvery", "stretchEvery"].includes(key)) { const v = Number(raw); if (!Number.isFinite(v)) return; s[key] = v; }
   else if (key === "clock24") s.clock24 = raw === "true";
   else if (typeof MZ_DEFAULTS.settings[key] === "boolean") s[key] = !!raw;
   else s[key] = String(raw).slice(0, 60);
@@ -1892,7 +1966,7 @@ function showOnboarding(step = obStep) {
 }
 
 // ---------- render & tick ----------
-function renderAll() { applyLayout(); renderTop(); renderSubbar(); renderHero(); renderAthkar(); renderWird(); renderPomo(); renderYt(); renderView(); tick(); }
+function renderAll() { renderBody(true); applyLayout(); renderTop(); renderSubbar(); renderHero(); renderAthkar(); renderWird(); renderPomo(); renderYt(); renderView(); tick(); }
 let lastMin = -1, lastDay = "";
 // Backup for the athan: if this tab is open at prayer time and the background didn't start it, play it here.
 let athanDone = "";
@@ -1911,6 +1985,7 @@ function tick() {
   const clk = `<bdi>${fmt(now)}</bdi>${S().clock24 ? "" : `<small>${ampm(now)}</small>`}`;
   if ($("#clock").innerHTML !== clk) { $("#clock").innerHTML = clk; if (lastMin !== -1) flash("#clock", "tick"); }
   updatePomoLive();
+  renderBody();
   if (pomo.status === "running" && S().sound.tick && !document.hidden) tickSound(pomoLeft());
   if (pomo.status === "running" && pomo.endsAt <= Date.now() && !EXT) localWorker({ type: "pomo-skip" });
   if (now.getMinutes() !== lastMin) {
@@ -2034,6 +2109,9 @@ const A = {
   "j-ekind": el => { el.parentElement.querySelectorAll(".jk").forEach(b => b.setAttribute("aria-checked", String(b === el))); },
   "j-filter": el => { jFilter = el.dataset.k; renderJournal(); },
   "j-tag": el => { noteQ = "#" + el.dataset.t; jFilter = "all"; renderJournal(); },
+  "bd-water": el => bodyLog("water", Number(el.dataset.n) || 1),
+  "bd-stretch": () => bodyLog("stretch", 1),
+  "bd-snooze": el => { body[el.dataset.k === "water" ? "snoozeW" : "snoozeS"] = Date.now() + 10 * 60000; saveBody(); renderBody(true); },
   "wird-path": () => { wirdOpen = !wirdOpen; renderWird(); requestAnimationFrame(fitVerse); },
   "j-clear": () => { noteQ = ""; renderJournal(); },
   "note-edit": el => { noteEdit = el.dataset.id; renderJournal(); },
@@ -2458,7 +2536,8 @@ fancyAll(document);
 
 // ---------- boot ----------
 (async () => {
-  const r = await store.get(["mz", "pomo", "yt", "stats", "verse", "prayed", "wird", "notes", "athkar", "athkarQ"]);
+  const r = await store.get(["mz", "pomo", "yt", "stats", "verse", "prayed", "wird", "notes", "athkar", "athkarQ", "body"]);
+  body = r.body && typeof r.body === "object" ? r.body : {};
   if (r.athkar?.day) ath = { c: {}, done: {}, hist: {}, t: {}, ...r.athkar }; if (r.athkarQ) athQ = r.athkarQ;
   notes = Array.isArray(r.notes) ? r.notes : [];
   mz = normalize(r.mz);
@@ -2476,6 +2555,7 @@ fancyAll(document);
       renderFs(); if (document.activeElement?.id !== "pomoTask") renderPomo(); else updatePomoLive(); }
     if (ch.yt) { yt = ch.yt.newValue || {}; renderYt(); }
     if (ch.stats) { stats = ch.stats.newValue || {}; renderPomo(); renderFs(); }
+    if (ch.body && !bodyMine) { body = ch.body.newValue || {}; renderBody(true); renderWird(); }
     if (ch.prayed) { prayed = ch.prayed.newValue || {}; renderHero(); renderWird(); }
     if (ch.notes) { notes = ch.notes.newValue || []; renderSubbar(); if (S().view === "journal" && !$("#overlay").children.length && document.activeElement?.id !== "jq") renderJournal(); }
     if (ch.athkar && ch.athkar.newValue) { ath = { c: {}, done: {}, hist: {}, t: {}, ...ch.athkar.newValue }; renderAthkar(); if (athView) renderAthModal(); }
