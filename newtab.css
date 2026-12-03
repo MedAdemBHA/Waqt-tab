@@ -1464,3 +1464,28 @@ body.zen #pomo .bigplay { width: 46px; height: 46px; }
 .fs-sandinfo #fsTime { font-size: min(11vh, 8vw); }
 .fs-sand { height: min(38vh, 44vw); }
 .fs-flip { --fh: min(20vh, 12vw); }
+/* focus view: the timer card as a tidy grid — ring on one side, details, controls and sound stacked beside it */
+body.zen #pomo.scened { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto auto 1fr auto;
+  grid-template-areas: "head head" "ring ." "ring det" "ring ctrl" "ring opts" "vol vol"; column-gap: 16px; row-gap: 8px; padding: 14px 16px; align-content: stretch; }
+body.zen #pomo.scened .pomo-body, body.zen #pomo.scened .pomo-side { display: contents; }
+body.zen #pomo.scened .card-head { grid-area: head; margin: 0; }
+body.zen #pomo.scened .pomo-det { grid-area: det; margin: 0; align-self: end; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
+body.zen #pomo.scened .ring { grid-area: ring; grid-row: 2 / 6; align-self: center; }
+body.zen #pomo.scened .ring, body.zen #pomo.scened .ring svg { width: 128px; height: 128px; }
+body.zen #pomo.scened .ring::after { inset: 16px; }
+body.zen #pomo.scened .ring .time { font-size: 28px; }
+body.zen #pomo.scened .pomo-side > .row:nth-of-type(1) { grid-area: ctrl; justify-content: flex-start; gap: 8px; }
+body.zen #pomo.scened .pomo-side > .row:nth-of-type(2) { grid-area: opts; align-self: start; gap: 8px; }
+body.zen #pomo.scened .pomo-side .icon-btn { width: 38px; height: 38px; }
+body.zen #pomo.scened .bigplay { width: 46px; height: 46px; }
+body.zen #pomo.scened #pomoTask, body.zen #pomo.scened > .sticker, body.zen #pomo.scened .pomo-lens, body.zen #pomo.scened #prayerWarn:empty { display: none; }
+body.zen #pomo.scened .pomo-sound { grid-area: vol; display: flex; }
+body.zen #pomo.scened .pomo-sound .vol { flex: 1; padding-block: 5px; }
+body.zen #pomo.scened .seg button { padding: 6px 12px; }
+body.zen #pomo.scened { grid-template-rows: auto 1fr auto auto auto auto 1fr; grid-template-areas: "head head" "ring ." "ring det" "ring ctrl" "ring opts" "ring vol" "ring ."; row-gap: 7px; }
+body.zen #pomo.scened .ring { grid-row: 2 / 8; }
+body.zen #pomo.scened .pomo-sound { gap: 6px; }
+body.zen #pomo.scened .pomo-sound .icon-btn { width: 32px; height: 32px; }
+#pomo.scened select.mini-select, #pomo.scened .pomo-side .mini-select { background-color: var(--chip) !important; color: var(--fg) !important; }
+#pomo.scened .dd-btn { background: var(--chip) !important; color: var(--fg) !important; border-color: color-mix(in srgb, var(--fg) 22%, transparent) !important; box-shadow: none !important; }
+body.zen #pomo.scened .pomo-det { display: block; -webkit-line-clamp: unset; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; position: static; transform: none; }
