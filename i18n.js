@@ -360,3 +360,7 @@ Object.assign(MZ_I18N.ar, { fst_photo: "صورتك", photo_change: "تغيير �
 Object.assign(MZ_I18N.en, { fst_journey: "Journey", jr_auto: "Auto", jr_dawn: "Dawn", jr_day: "Day", jr_golden: "Golden hour", jr_dusk: "Dusk", jr_night: "Night", jr_hint: "The view follows the time of day; the train moves while the timer runs. Click to pick a view." });
 Object.assign(MZ_I18N.fr, { fst_journey: "Voyage", jr_auto: "Auto", jr_dawn: "Aube", jr_day: "Jour", jr_golden: "Heure dorée", jr_dusk: "Crépuscule", jr_night: "Nuit", jr_hint: "La vue suit l'heure du jour ; le train avance quand le minuteur tourne. Cliquez pour choisir une vue." });
 Object.assign(MZ_I18N.ar, { fst_journey: "الرحلة", jr_auto: "تلقائي", jr_dawn: "الفجر", jr_day: "النهار", jr_golden: "العصر", jr_dusk: "المغرب", jr_night: "الليل", jr_hint: "المنظر يتبع وقت اليوم، والقطار يسير ما دام المؤقت يعمل. انقر لاختيار منظر." });
+
+Object.assign(MZ_I18N.en, { face: "Clock style", face_ring: "Ring", face_flip: "Flip clock", face_sand: "Hourglass" });
+Object.assign(MZ_I18N.fr, { face: "Style d'horloge", face_ring: "Anneau", face_flip: "Horloge à volets", face_sand: "Sablier" });
+Object.assign(MZ_I18N.ar, { face: "شكل الساعة", face_ring: "دائرة", face_flip: "ساعة قلّابة", face_sand: "ساعة رملية" });

@@ -1385,3 +1385,40 @@ body.zen #pomo .bigplay { width: 46px; height: 46px; }
 /* painted canvas scenes (scenes.js) */
 .riso-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .riso .jr-tex, #pomo .jr-tex { opacity: .28; }
+
+/* ---------- clock faces: flip clock and hourglass ---------- */
+.fs-face { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 0; background: var(--chip); color: var(--fg); font: 600 13px/1 inherit; cursor: pointer; }
+.fs-face svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fs-face:hover { filter: brightness(1.08); }
+.fs-lbl { font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--fg); opacity: .85; }
+.fs-flipwrap, .fs-sandwrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 26px 34px 22px; border-radius: 36px; background: var(--disc, rgba(20,20,40,.45)); backdrop-filter: blur(4px); color: var(--fg); }
+.fs-flipwrap .fs-det, .fs-sandwrap .fs-det, .fs-flipwrap .fs-task, .fs-sandwrap .fs-task { color: var(--fg); }
+.fs-flip { --fh: min(25vh, 15vw); --fw: calc(var(--fh) * .74); display: flex; align-items: center; gap: calc(var(--fh) * .06); }
+.fl { position: relative; width: var(--fw); height: var(--fh); perspective: calc(var(--fh) * 4); font: 800 calc(var(--fh) * .78) / var(--fh) var(--f-display); font-variant-numeric: tabular-nums; color: #F1EADB; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); }
+.fl .h { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: linear-gradient(#2f2c3c, #26232f); }
+.fl .top { top: 0; border-radius: 10px 10px 0 0; }
+.fl .bot { bottom: 0; border-radius: 0 0 10px 10px; background: linear-gradient(#26232f, #1f1c27); }
+.fl .h b { position: absolute; left: 0; right: 0; height: var(--fh); text-align: center; }
+.fl .top b { top: 0; }
+.fl .bot b { top: -100%; }
+.fl::after { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1px); height: 2px; background: rgba(0,0,0,.55); z-index: 3; }
+.fl .top::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(255,255,255,.06), transparent); }
+.fl .flap { transform-origin: 50% 100%; animation: fl-down .26s ease-in forwards; z-index: 2; }
+.fl .flap2 { transform-origin: 50% 0; transform: rotateX(90deg); animation: fl-up .26s .26s ease-out forwards; z-index: 2; }
+@keyframes fl-down { to { transform: rotateX(-90deg); filter: brightness(.6); } }
+@keyframes fl-up { from { transform: rotateX(90deg); filter: brightness(.7); } to { transform: rotateX(0); } }
+.fl-colon { width: calc(var(--fh) * .08); height: calc(var(--fh) * .5); background: radial-gradient(circle, #F1EADB 45%, transparent 50%) 50% 22% / 100% calc(var(--fh) * .08) no-repeat, radial-gradient(circle, #F1EADB 45%, transparent 50%) 50% 78% / 100% calc(var(--fh) * .08) no-repeat; }
+.fs-timer[data-face="flip"] .fs-stage, .fs-timer[data-face="sand"] .fs-stage { gap: 22px; }
+.fs-sandwrap { flex-direction: row; gap: 34px; text-align: start; padding: 26px 40px; }
+.fs-sand { height: min(50vh, 60vw); width: auto; filter: drop-shadow(0 10px 18px rgba(0,0,0,.3)); }
+.fs-sand .cap { fill: #2B2440; }
+.fs-sand .glass { fill: #F1E7D3; stroke: #2B2440; stroke-width: 5; }
+.fs-sand .sand { fill: #2B2440; transition: d 1s linear; }
+.fs-sand .stream { stroke: #2B2440; stroke-width: 3.5; stroke-dasharray: 5 7; opacity: 0; }
+.fs-sand .stream.on { opacity: 1; animation: sand-fall .5s linear infinite; }
+@keyframes sand-fall { to { stroke-dashoffset: -24; } }
+.fs-sandinfo { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 34ch; }
+.fs-sandinfo #fsTime { font: 800 min(13vh, 9vw)/1 var(--f-display); font-variant-numeric: tabular-nums; color: var(--fg); }
+.fs-timer[data-face="sand"] .fs-stage .fs-cycles, .fs-timer[data-face="flip"] .fs-stage .fs-cycles { justify-content: center; }
+@media (max-width: 760px) { .fs-sandwrap { flex-direction: column; text-align: center; } .fs-sandinfo { align-items: center; } }
+@media (prefers-reduced-motion: reduce) { .fl .flap, .fl .flap2 { animation-duration: 1ms; animation-delay: 0s; } .fs-sand .stream.on { animation: none; } }

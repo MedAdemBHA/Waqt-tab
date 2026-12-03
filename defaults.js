@@ -9,7 +9,7 @@
       inspiration: "quran", translation: "en.sahih", reciter: "ar.alafasy", theme: "auto", clock24: true, digits: "latn", dateShow: "both", dateLang: "auto", zen: false, lang: "en",
       space: "personal", view: "today",
       wird: { on: true, goal: 10, remindAt: "21:00", days: 40 },
-      sound: { volume: 0.8, ambient: "off", chime: true, tick: false }, fsTheme: "journey", jrView: "auto", music: { url: "" },
+      sound: { volume: 0.8, ambient: "off", chime: true, tick: false }, fsTheme: "journey", jrView: "auto", fsFace: "ring", music: { url: "" },
       athan: { on: true, voice: "a1" },
       widgets: { links: true, mixes: true, verse: true, timer: true, today: true, wird: true, youtube: false, athkar: true },
       // Prayer by prayer: play the athan, send the alert.

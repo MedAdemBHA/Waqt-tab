@@ -355,14 +355,15 @@
     rect(c, lin(c, 0, 620, [[0, "#93BFBA"], [0.55, "#D6E2CA"], [1, "#F2EAC8"]]));
     glow(c, 1150, 110, 600, "#FFF4D0", 0.8);
     rays(c, 1150, 110, 12, 1100, "#FFF6DA", 0.2 + 0.05 * Math.sin(t * 0.4), Math.PI * 0.12 + Math.sin(t * 0.05) * 0.05);
+    rays(c, 1150, 110, 9, 1300, "#FFF8E0", 0.1, Math.PI * 0.55 + Math.sin(t * 0.07) * 0.04);
     const cols = ["#A6C2B4", "#7FA597", "#5A8478", "#3A6358", "#1F3D35"];
     for (let i = 0; i < 5; i++) {
       const L = { y: 430 + i * 100, amp: 30 + i * 6, period: 1600 + i * 200, seed: 81 + i, off: D * [0.05, 0.14, 0.32, 0.7, 1.5][i] };
       c.beginPath(); each(L.period, 26 + i * 4, L.off, 81 + i, (x, p) => pine(c, x, ry(L, x) + 8, (60 + p.a * 70) * (1 + i * 0.55), (20 + p.b * 12) * (1 + i * 0.5)));
-      c.fillStyle = cols[i]; c.fill(); ridge(c, L, cols[i]);
+      c.fillStyle = cols[i]; c.fill(); ridge(c, i === 4 ? { ...L, y: L.y - 46 } : L, cols[i]);
+      if (i === 3) ridge(c, { y: 790, amp: 18, period: 1600, seed: 89, off: L.off }, cols[3]);
       if (i < 3) { haze(c, L.y + 40, 120, "#EEF1DC", 0.55 - i * 0.08); if (i < 3) mist(c, L.y + 30, t, L.off * 1.1, "#F4F2DE", 0.3); }
     }
-    rays(c, 1150, 110, 9, 1300, "#FFF8E0", 0.1, Math.PI * 0.55 + Math.sin(t * 0.07) * 0.04);
   };
   SC.ocean = (c, D, t) => {
     rect(c, lin(c, 0, 570, [[0, "#56658E"], [0.6, "#8A99B6"], [1, "#B8C2D2"]]));

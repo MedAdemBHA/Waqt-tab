@@ -697,11 +697,60 @@ function fsTimer(open) {
 }
 const FS_THEMES = ["journey", "midnight", "aurora", "sunset", "forest", "ocean", "stars", "paper", "photo"];
 const fsTheme = () => (FS_THEMES.includes(S().fsTheme) ? S().fsTheme : "midnight");
+// ---------- clock faces: ring, flip clock, hourglass ----------
+const FS_FACES = ["ring", "flip", "sand"];
+const fsFace = () => (FS_FACES.includes(S().fsFace) ? S().fsFace : "ring");
+const FACE_ICON = {
+  ring: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 8 8"/></svg>',
+  flip: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="8" height="14" rx="2"/><rect x="13" y="5" width="8" height="14" rx="2"/><path d="M3 12h18"/></svg>',
+  sand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/></svg>',
+};
+const fsCycles = (every, filled) => `<span class="fs-cycles" aria-hidden="true">${Array.from({ length: every }, (_, i) => `<i class="${i < filled ? "on" : ""} ${i === filled && pomo.mode === "focus" ? "cur" : ""}"></i>`).join("")}</span>`;
+const fsInfo = (label, paused) => `${pomo.task ? `<span class="fs-task">${esc(pomo.task)}</span>` : ""}<span class="fs-det">${esc(pomoDetails())}</span>`;
+// One flip card: the new digit waits behind, the old one folds down over it.
+function flipCard(n, o) {
+  const st = (cls, d) => `<span class="h ${cls}"><b>${esc(digits(d))}</b></span>`;
+  return o == null || o === n ? `${st("top", n)}${st("bot", n)}` : `${st("top", n)}${st("bot", o)}${st("top flap", o)}${st("bot flap2", n)}`;
+}
+function flipFace(label, paused, every, filled) {
+  const t = mmss(pomoLeft()).replace(":", "");
+  const card = i => `<span class="fl" data-d="${t[i]}">${flipCard(t[i])}</span>`;
+  return `<div class="fs-flipwrap"><small class="fs-lbl">${esc(label)}${paused ? ` · ${esc(T("paused"))}` : ""}</small>
+    <div class="fs-flip" dir="ltr" role="timer" aria-label="${esc(mmss(pomoLeft()))}">${card(0)}${card(1)}<i class="fl-colon"></i>${card(2)}${card(3)}</div>
+    ${fsInfo(label, paused)}${fsCycles(every, filled)}</div>`;
+}
+const SAND_GLASS = "M30 22H170C170 84 112 122 106 150C112 178 170 216 170 278H30C30 216 88 178 94 150C88 122 30 84 30 22Z";
+function sandFace(label, paused, every, filled) {
+  return `<div class="fs-sandwrap"><svg class="fs-sand" viewBox="0 0 200 300" aria-hidden="true">
+      <defs><clipPath id="sandClip"><path d="${SAND_GLASS}"/></clipPath></defs>
+      <rect class="cap" x="12" y="2" width="176" height="16" rx="5"/><rect class="cap" x="12" y="282" width="176" height="16" rx="5"/>
+      <path class="glass" d="${SAND_GLASS}"/>
+      <g clip-path="url(#sandClip)"><path class="sand" id="sandTop"/><path class="sand" id="sandBot"/><line class="stream" id="sandStream" x1="100" x2="100" y1="146" y2="280"/></g>
+    </svg>
+    <div class="fs-sandinfo"><small class="fs-lbl">${esc(label)}${paused ? ` · ${esc(T("paused"))}` : ""}</small><b id="fsTime">${esc(digits(mmss(pomoLeft())))}</b>${fsInfo(label, paused)}${fsCycles(every, filled)}</div></div>`;
+}
+function updateFaces(left, total) {
+  const flip = $("#fsTimer .fs-flip");
+  if (flip) {
+    const t = mmss(left).replace(":", ""), cards = flip.querySelectorAll(".fl");
+    if (cards.length === t.length) cards.forEach((c, i) => { if (c.dataset.d !== t[i]) { const o = c.dataset.d; c.dataset.d = t[i]; c.innerHTML = flipCard(t[i], o); } });
+    else renderFs();
+    flip.setAttribute("aria-label", mmss(left));
+  }
+  const top = $("#sandTop");
+  if (top) {
+    const k = Math.max(0, Math.min(1, left / total)), y = 150 - 118 * Math.sqrt(k), p = 1 - k, h = 112 * Math.sqrt(p);
+    top.setAttribute("d", k > 0.002 ? `M0 ${y.toFixed(1)}Q100 ${(y + 16 * Math.min(1, p * 4)).toFixed(1)} 200 ${y.toFixed(1)}V152H0Z` : "M0 0Z");
+    $("#sandBot").setAttribute("d", p > 0.002 ? `M0 300V${(282 - h * 0.7).toFixed(1)}Q100 ${(282 - h * 1.35).toFixed(1)} 200 ${(282 - h * 0.7).toFixed(1)}V300Z` : "M0 0Z");
+    const st = $("#sandStream"); st.setAttribute("y2", (282 - h * 1.1).toFixed(1)); st.classList.toggle("on", pomo.status === "running" && k > 0.002);
+  }
+}
 function renderFs() {
   const el = $("#fsTimer"); if (!el) return;
   const running = pomo.status === "running", paused = pomo.status === "paused", today = stats[mzDayKey()] || { focusMin: 0, sessions: 0 };
   const label = { focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode], th = FS_THEMES.includes(S().fsTheme) ? S().fsTheme : "midnight";
   const every = Number(S().longEvery) || 4, filled = pomo.cycle % every, lv = lvlOf(todayFocus());
+  const face = fsFace(); el.dataset.face = face;
   el.dataset.mode = pomo.mode === "focus" ? "focus" : "break"; el.dataset.fst = th; el.classList.toggle("riso", th !== "photo"); el.dataset.amb = S().sound.ambient || "off"; el.classList.toggle("running", running);
   const ticks = Array.from({ length: 60 }, (_, i) => { const a = (i * 6 + 90) * Math.PI / 180, r1 = i % 5 ? 151 : 147, r2 = 157; return `<line class="tk" data-i="${i}" x1="${160 + r1 * Math.sin(a)}" y1="${160 - r1 * Math.cos(a)}" x2="${160 + r2 * Math.sin(a)}" y2="${160 - r2 * Math.cos(a)}"/>`; }).join("");
   if (th === "photo") loadPhoto();
@@ -716,13 +765,14 @@ function renderFs() {
       <div class="fs-modes" role="group" aria-label="${esc(T("timer_mode"))}">${[["focus", T("focus")], ["short", T("brk")], ["long", T("long")]].map(([m, l]) => `<button data-act="pomo-mode" data-mode="${m}" aria-pressed="${pomo.mode === m}">${esc(l)}</button>`).join("")}</div>
       <div class="fs-tools"><div class="fs-themes" role="group" aria-label="${esc(T("fs_theme"))}">${FS_THEMES.map(t => `<button class="fst fst-${t}" data-act="fs-theme" data-t="${t}" aria-pressed="${t === th}" title="${esc(T("fst_" + t))}" aria-label="${esc(T("fst_" + t))}">${t === "photo" ? SVG_IMG : ""}</button>`).join("")}${th === "photo" ? `<button class="fst fst-edit" data-act="fs-photo" title="${esc(T("photo_change"))}" aria-label="${esc(T("photo_change"))}">${SVG_IMG}</button>` : ""}</div>
         ${th === "journey" ? `<button class="fs-view" data-act="jr-view" title="${esc(T("jr_hint"))}">${esc(JR_VIEWS.includes(S().jrView) ? T("jr_" + S().jrView) : `${T("jr_auto")} · ${T("jr_" + journeyView())}`)}</button>` : ""}
+        <button class="fs-face" data-act="fs-face" title="${esc(T("face"))}" aria-label="${esc(T("face"))}: ${esc(T("face_" + face))}">${FACE_ICON[face]}<span>${esc(T("face_" + face))}</span></button>
         <button class="fs-close" data-act="fs-close" aria-label="${esc(T("close"))}" title="${esc(T("close"))} (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     </header>
     <div class="fs-stage">
-      <div class="fs-ring"><svg viewBox="0 0 320 320" aria-hidden="true"><g class="ticks">${ticks}</g><circle class="t" cx="160" cy="160" r="${FS_R}"/><circle class="b" id="fsBar" cx="160" cy="160" r="${FS_R}" style="stroke-dasharray:${FS_C}"/><g id="fsSec"><circle class="sec" cx="${160 + FS_R}" cy="160" r="7"/></g></svg>
+      ${face === "flip" ? flipFace(label, paused, every, filled) : face === "sand" ? sandFace(label, paused, every, filled) : `<div class="fs-ring"><svg viewBox="0 0 320 320" aria-hidden="true"><g class="ticks">${ticks}</g><circle class="t" cx="160" cy="160" r="${FS_R}"/><circle class="b" id="fsBar" cx="160" cy="160" r="${FS_R}" style="stroke-dasharray:${FS_C}"/><g id="fsSec"><circle class="sec" cx="${160 + FS_R}" cy="160" r="7"/></g></svg>
         <div class="fs-center"><small>${esc(label)}${paused ? ` · ${esc(T("paused"))}` : ""}</small><b id="fsTime">${esc(digits(mmss(pomoLeft())))}</b>
           ${pomo.task ? `<span class="fs-task">${esc(pomo.task)}</span>` : ""}<span class="fs-det">${esc(pomoDetails())}</span>
-          <span class="fs-cycles" aria-hidden="true">${Array.from({ length: every }, (_, i) => `<i class="${i < filled ? "on" : ""} ${i === filled && pomo.mode === "focus" ? "cur" : ""}"></i>`).join("")}</span></div></div>
+          ${fsCycles(every, filled)}</div></div>`}
       <div class="fs-controls">
         <button class="fs-c" data-act="pomo-reset" aria-label="${esc(T("reset"))}" title="${esc(T("reset"))}">${ICON.reset}</button>
         <button class="fs-play" data-act="${running ? "pomo-pause" : "pomo-start"}" aria-label="${esc(running ? T("pause") : paused ? T("resume") : T("start"))}">${running ? ICON.pause : ICON.play}</button>
@@ -741,6 +791,7 @@ function updateFs() {
   const left = pomoLeft(), total = minutesFor(pomo.mode) * 60000, now = new Date(), sec = Math.ceil(left / 1000) % 60;
   const t = $("#fsTime"); if (t) t.textContent = digits(mmss(left));
   const b = $("#fsBar"); if (b) b.style.strokeDashoffset = String(FS_C * (left / total));
+  updateFaces(left, total);
   const g = $("#fsSec"); if (g) g.setAttribute("transform", `rotate(${(1 - left / total) * 360} 160 160)`);
   $$("#fsTimer .tk").forEach(l => l.classList.toggle("on", Number(l.dataset.i) < (sec || (left > 0 ? 60 : 0))));
   const c = $("#fsClock"); if (c) c.textContent = fmt(now);
@@ -1490,6 +1541,7 @@ const A = {
   },
   "athan-stop": () => { MZSound?.stopAthan(); if (EXT) send({ type: "athan-stop" }); },
   "pomo-start": () => send({ type: "pomo-start", task: $("#pomoTask")?.value || "" }),
+  "fs-face": () => { const i = FS_FACES.indexOf(fsFace()); S().fsFace = FS_FACES[(i + 1) % FS_FACES.length]; save(); renderFs(); },
   "fs-theme": el => { if (el.dataset.t === "photo" && !fsPhoto) { loadPhoto(); setTimeout(() => { if (!fsPhoto) pickPhoto(); else { S().fsTheme = "photo"; save(); renderFs(); renderPomo(); } }, 80); return; } S().fsTheme = el.dataset.t; save(); renderFs(); renderPomo(); },
   "fs-photo": () => pickPhoto(),
   "jr-view": () => { const list = ["auto", ...JR_VIEWS], i = list.indexOf(S().jrView || "auto"); S().jrView = list[(i + 1) % list.length]; save(); renderFs(); renderPomo(); },
