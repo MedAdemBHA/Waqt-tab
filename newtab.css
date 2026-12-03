@@ -1966,3 +1966,28 @@ html:not(.photo-bg):not(.scene-bg) .hero { background: var(--blue); }
 .jbody footer { justify-content: flex-start; }
 /* the gold mark hugs the letters instead of filling the whole tall line box */
 .ar.following .vw.on { background: linear-gradient(to bottom, transparent 24%, #f2c14e 24%, #f2c14e 84%, transparent 84%); box-shadow: none; border-radius: .18em; padding-inline: .06em; }
+
+/* daily wird, compact: a ring for today's pages, actions beside it, the 40-day path as a slim strip */
+.wird-main { display: flex; align-items: center; gap: 16px; }
+.wring { --p: 0; flex: none; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--ink);
+  background: conic-gradient(#ffc94d calc(var(--p) * 360deg), color-mix(in srgb, var(--ink) 10%, var(--surface)) 0); }
+.wring.met { background: conic-gradient(#2fbf71 360deg, transparent 0); }
+.wring-in { width: 70px; height: 70px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.wring-in b { font: 800 26px var(--f-display); }
+.wring-in small { font: 600 11px var(--f-mono); color: var(--muted); margin-top: 3px; }
+.wird-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.wird-lbl { font: 700 12px var(--f-mono); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.wird-side .wird-actions .primary { margin: 0; }
+.wird-open { max-width: 100%; }
+.wird .day-parts { margin: 0; }
+.path-strip { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
+.path-strip i { position: relative; height: 16px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--ink) 8%, var(--surface)); border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+.path-strip i::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: calc(var(--s) * 100%); background: #2fbf71; opacity: .75; }
+.path-strip i.full { background: linear-gradient(135deg, #ffe48a, #ffc94d); border-color: #c98a00; }
+.path-strip i.full::after { display: none; }
+.path-strip i.miss { background: color-mix(in srgb, var(--coral) 22%, var(--surface)); border-color: transparent; }
+.path-strip i.future { background: transparent; border: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent); }
+.path-strip i.today { outline: 2px solid var(--coral); outline-offset: 1px; }
+body.enter .path-strip i { animation: pop-in .4s var(--spring) backwards; }
+.card.wird { gap: 12px; }
+@container (max-width: 360px) { .wring { width: 76px; height: 76px; } .wring-in { width: 58px; height: 58px; } .wring-in b { font-size: 21px; } }

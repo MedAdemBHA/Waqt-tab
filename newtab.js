@@ -684,35 +684,39 @@ function renderWird() {
   const t = wirdDay(today), days = Number(w.days) || 40;
   let dayIdx = 0, good = 0, cells = "";
   for (let i = 0; i < days; i++) {
-    const k = addDays(wird.start, i), d = wirdDay(k), future = k > today, isToday = k === today;
+    const k = addDays(wird.start, i), future = k > today, isToday = k === today;
     if (isToday) dayIdx = i + 1;
     const q = dayParts(k);
     if (!future && q.full) good++;
     const cls = future ? "future" : q.full ? "full" : q.score || q.w + q.p + q.a + q.d > 0 ? "some" : isToday ? "" : "miss";
     const tip = future ? k : `${k} · 📖 ${q.read} · 🕌 ${q.pr}/5 · ☀️🌙 ${q.ath}/2 · 📿 ${q.dh}`;
-    cells += `<i class="${cls} ${isToday ? "today" : ""}" style="--d:${i}" title="${esc(tip)}">${future ? "" : ["w", "p", "a", "d"].map(x => `<b class="q-${x}" style="--f:${q[x].toFixed(2)}"></b>`).join("")}</i>`;
+    cells += `<i class="${cls} ${isToday ? "today" : ""}" style="--s:${future ? 0 : ((q.w + q.p + q.a + q.d) / 4).toFixed(2)}" title="${esc(tip)}"></i>`;
   }
   if (!dayIdx) dayIdx = days;
+  const pct = Math.min(1, t.read / goal);
   $("#wird").innerHTML = `
     <div class="wird-top">
       <div><span class="sticker s-yellow">${esc(T("wird"))}</span><h3>${esc(T("wird_goal", { n: goal }))}</h3></div>
       <span class="streak" title="${esc(T("streak_days", { n: streak() }))}">🔥 ${streak()}</span>
     </div>
-    <div class="wird-stats">
-      <div><b><bdi>${t.read}/${goal}</bdi></b><span>${esc(T("pages_today"))}</span></div>
-      <div><b>${digits(good)}</b><span>${esc(T("good_days"))}</span></div>
-      <div><b>${wird.page}</b><span>${esc(T("next_page"))}</span></div>
+    <div class="wird-main">
+      <div class="wring ${t.met ? "met" : ""}" style="--p:${pct.toFixed(3)}" role="img" aria-label="${esc(T("pages_today"))}: ${t.read}/${goal}">
+        <div class="wring-in"><b><bdi>${digits(t.read)}</bdi></b><small><bdi>/ ${digits(goal)}</bdi></small></div>
+      </div>
+      <div class="wird-side">
+        <span class="wird-lbl">${esc(T("pages_today"))}${t.met ? " ✓" : ""}</span>
+        <div class="wird-actions">
+          <button class="btn small" data-act="wird-log" data-n="1" dir="ltr">+1</button>
+          <button class="btn small" data-act="wird-log" data-n="5" dir="ltr">+5</button>
+          <button class="btn small" data-act="wird-log" data-n="-1" aria-label="-1">−</button>
+        </div>
+        <a class="btn small primary wird-open" href="https://quran.com/page/${wird.page}" target="_blank" rel="noopener">${esc(T("open_page", { n: wird.page }))}</a>
+      </div>
     </div>
-    <div class="wird-actions">
-      <button class="btn small" data-act="wird-log" data-n="1" dir="ltr">+1</button>
-      <button class="btn small" data-act="wird-log" data-n="5" dir="ltr">+5</button>
-      <button class="btn small" data-act="wird-log" data-n="-1" aria-label="-1">−</button>
-      <a class="btn small primary" href="https://quran.com/page/${wird.page}" target="_blank" rel="noopener">${esc(T("open_page", { n: wird.page }))}</a>
-    </div>
+    ${(() => { const q = dayParts(today); return `<div class="day-parts">${[["w", "📖", T("dp_wird"), `${digits(q.read)}/${digits(goal)}`], ["p", "🕌", T("dp_prayers"), `${digits(q.pr)}/${digits(5)}`], ["a", "☀️", T("dp_athkar"), `${digits(q.ath)}/${digits(2)}`], ["d", "📿", T("dp_dhikr"), `${digits(Math.min(q.dh, DHIKR_GOAL))}/${digits(DHIKR_GOAL)}`]].map(([k, e, l, v]) => `<span class="dp dp-${k} ${q[k] >= 1 ? "on" : ""}" style="--f:${q[k].toFixed(2)}"><em>${e}</em><span>${esc(l)}</span><b><bdi>${v}</bdi></b></span>`).join("")}</div>`; })()}
     <div class="wird-path">
-      <div class="row" style="justify-content:space-between"><span class="mono-label">${esc(T("path", { n: digits(days), d: digits(dayIdx) }))}</span><span class="mono-label">${digits(good)}/${digits(days)}</span></div>
-      ${(() => { const q = dayParts(today); return `<div class="day-parts">${[["w", "📖", T("dp_wird"), `${digits(q.read)}/${digits(goal)}`], ["p", "🕌", T("dp_prayers"), `${digits(q.pr)}/${digits(5)}`], ["a", "☀️", T("dp_athkar"), `${digits(q.ath)}/${digits(2)}`], ["d", "📿", T("dp_dhikr"), `${digits(Math.min(q.dh, DHIKR_GOAL))}/${digits(DHIKR_GOAL)}`]].map(([k, e, l, v]) => `<span class="dp dp-${k} ${q[k] >= 1 ? "on" : ""}" style="--f:${q[k].toFixed(2)}"><em>${e}</em><span>${esc(l)}</span><b><bdi>${v}</bdi></b></span>`).join("")}</div>`; })()}
-      <div class="path-grid">${cells}</div>
+      <div class="row" style="justify-content:space-between"><span class="mono-label">${esc(T("path", { n: digits(days), d: digits(dayIdx) }))}</span><span class="mono-label">★ ${digits(good)}/${digits(days)} · ${esc(T("good_days"))}</span></div>
+      <div class="path-strip" style="--n:${Math.min(20, days)}">${cells}</div>
       <span class="mono-label dim">${esc(T("path_hint4"))}</span>
     </div>`;
 }

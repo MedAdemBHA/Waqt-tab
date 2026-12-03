@@ -440,3 +440,6 @@ Object.assign(MZ_I18N.ar, {
   focus_mode: "وضع التركيز: يخفي الإضافات لتظهر الصلاة والآية والمؤقت والمهام في شاشة واحدة",
   mixes_sub: "الحزمة تفتح مجموعة مواقع بلمسة واحدة — مثلًا «الصباح»: البريد، التقويم، القرآن"
 });
+Object.assign(MZ_I18N.en, { path_hint4: "Each day: wird · prayers · morning & evening athkar · 100 dhikr. Green fills as you go; gold when all four are done." });
+Object.assign(MZ_I18N.fr, { path_hint4: "Chaque jour : wird · prières · adhkar matin et soir · 100 dhikr. Le vert monte au fil du jour ; doré quand les quatre sont faits." });
+Object.assign(MZ_I18N.ar, { path_hint4: "كل يوم: الورد · الصلوات · أذكار الصباح والمساء · ١٠٠ ذكر. يمتلئ بالأخضر كلما أنجزت، وذهبي عند إتمام الأربعة." });
