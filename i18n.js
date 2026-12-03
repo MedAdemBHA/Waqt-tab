@@ -312,3 +312,25 @@ Object.assign(MZ_I18N.fr, { ath_short_tasbih: "Tasbih", ath_tasbih: "Compteur de
 Object.assign(MZ_I18N.ar, { ath_short_tasbih: "تسبيح", ath_tasbih: "السبحة", tb_hint: "اضغط على الذكر للعدّ. يبدأ من جديد غدًا.", tb_today: "{n} اليوم", tb_add: "+ أضف ذكرًا أو دعاءً", tb_ph: "ذكرك أو دعاؤك", tb_goal: "الهدف",
   ath_ctx_after: "بعد صلاة {p} · منذ {t}", ath_ctx_from: "يبدأ مع {p} الساعة {time}", ath_ctx_until: "حتى {p} · بقي {t}", ath_ctx_next: "{k} تمّت · {n} من العصر الساعة {time}", ath_ctx_late: "فات وقتها، ويمكنك قراءتها",
   ath_done_today: "تمّت اليوم", ath_morning_s: "أذكار الصباح", ath_evening_s: "أذكار المساء", ath_streak: "{n} أيام", ath_now: "الآن" });
+
+Object.assign(MZ_I18N.en, { hr_short: "h", lvl_up: "Level up!", lvl_n: "Level {n}", lvl_next: "{t} to the next level",
+  lvl_0: "Brain.exe loading…", lvl_0_s: "Start one session to wake it up.",
+  lvl_1: "Locked in", lvl_1_s: "First session done. The streak begins.",
+  lvl_2: "Bro is cooking", lvl_2_s: "One hour deep. Keep the fire going.",
+  lvl_3: "Beast mode", lvl_3_s: "Two hours. Nobody can stop you now.",
+  lvl_4: "Monk mode", lvl_4_s: "Three hours. Calm, deep, unstoppable.",
+  lvl_5: "Go touch grass", lvl_5_s: "Four hours+. Drink water, stretch, step outside." });
+Object.assign(MZ_I18N.fr, { hr_short: "h", lvl_up: "Niveau supérieur !", lvl_n: "Niveau {n}", lvl_next: "Encore {t} pour le niveau suivant",
+  lvl_0: "Cerveau en chargement…", lvl_0_s: "Une session pour le réveiller.",
+  lvl_1: "Concentré", lvl_1_s: "Première session faite. C'est parti.",
+  lvl_2: "Ça chauffe", lvl_2_s: "Une heure. Garde le feu allumé.",
+  lvl_3: "Mode bête", lvl_3_s: "Deux heures. Rien ne t'arrête.",
+  lvl_4: "Mode moine", lvl_4_s: "Trois heures. Calme et profond.",
+  lvl_5: "Va toucher l'herbe", lvl_5_s: "Plus de 4 h. Bois de l'eau, étire-toi, sors un peu." });
+Object.assign(MZ_I18N.ar, { hr_short: "س", lvl_up: "ارتقيت مستوى!", lvl_n: "المستوى {n}", lvl_next: "بقي {t} للمستوى التالي",
+  lvl_0: "الدماغ قيد التشغيل…", lvl_0_s: "جلسة واحدة لتوقظه.",
+  lvl_1: "في المود", lvl_1_s: "أول جلسة تمّت. بدأت السلسلة.",
+  lvl_2: "الأخ يطبخ 🔥", lvl_2_s: "ساعة كاملة. حافظ على الحماس.",
+  lvl_3: "وضع الوحش", lvl_3_s: "ساعتان. لا أحد يوقفك الآن.",
+  lvl_4: "وضع الراهب", lvl_4_s: "ثلاث ساعات. هدوء وعمق.",
+  lvl_5: "روح المس العشب", lvl_5_s: "أكثر من ٤ ساعات. اشرب ماء، تمدّد، واخرج قليلًا." });

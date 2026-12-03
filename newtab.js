@@ -474,6 +474,38 @@ const minutesFor = mode => Number(mode === "focus" ? S().focus : mode === "short
 function pomoLeft() { return pomo.status === "running" ? Math.max(0, pomo.endsAt - Date.now()) : pomo.status === "paused" ? pomo.remaining || 0 : minutesFor(pomo.mode) * 60000; }
 const mmss = ms => { const s = Math.ceil(ms / 1000); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
 const R = 62, CIRC = 2 * Math.PI * R;
+// Focus levels by today's focus time: a mascot and a caption that get sillier the longer you go.
+const LVL = [
+  { at: 0, c: "#d9d3ff" }, { at: 25, c: "#bfe8d4" }, { at: 60, c: "#ffd28a" },
+  { at: 120, c: "#ff9f7a" }, { at: 180, c: "#c9b6ff" }, { at: 240, c: "#a8e6a1" },
+];
+const lvlOf = min => LVL.reduce((a, l, i) => (min >= l.at ? i : a), 0);
+function mascot(i) {
+  const face = LVL[i].c, k = 'stroke="#17171c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"';
+  const extra = [
+    // 0 sleepy: closed eyes, little o, zzz
+    `<path ${k} d="M24 37q5 4 10 0M46 37q5 4 10 0"/><circle cx="40" cy="52" r="3.2" ${k}/><text x="58" y="20" font-size="13" font-weight="800" fill="#17171c">z</text><text x="66" y="12" font-size="9" font-weight="800" fill="#17171c">z</text>`,
+    // 1 locked in: headband, focused brows, flat mouth
+    `<path d="M14 26q26-12 52 0v7q-26-10-52 0z" fill="#ff5a4e" stroke="#17171c" stroke-width="2.6" stroke-linejoin="round"/><path ${k} d="M24 38l9 2M56 38l-9 2"/><circle cx="30" cy="44" r="2.6" fill="#17171c"/><circle cx="50" cy="44" r="2.6" fill="#17171c"/><path ${k} d="M33 56h14"/>`,
+    // 2 on fire: flames, wide eyes, big grin
+    `<path d="M22 20q2-12 10-14q-2 8 4 10q2-10 10-14q-1 9 5 12q4-6 9-6q-2 7 0 12z" fill="#ff7a3d" stroke="#17171c" stroke-width="2.4" stroke-linejoin="round"/><circle cx="30" cy="40" r="4.5" fill="#fff" stroke="#17171c" stroke-width="2.4"/><circle cx="50" cy="40" r="4.5" fill="#fff" stroke="#17171c" stroke-width="2.4"/><circle cx="31" cy="41" r="1.8" fill="#17171c"/><circle cx="51" cy="41" r="1.8" fill="#17171c"/><path d="M28 51q12 12 24 0z" fill="#17171c"/>`,
+    // 3 beast mode: shades, smirk, sweat-free
+    `<path d="M18 36h44v4q-2 8-10 8t-10-8h-4q-2 8-10 8t-10-8z" fill="#17171c"/><path d="M24 38l6-2M46 38l6-2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path ${k} d="M32 56q8 4 16-3"/>`,
+    // 4 monk mode: halo, calm closed eyes, soft smile
+    `<ellipse cx="40" cy="9" rx="16" ry="4.5" fill="none" stroke="#f2b84b" stroke-width="3"/><path ${k} d="M25 40q5-4 10 0M45 40q5-4 10 0"/><path ${k} d="M33 53q7 5 14 0"/><circle cx="24" cy="50" r="3" fill="#ff9fb0" opacity=".7"/><circle cx="56" cy="50" r="3" fill="#ff9fb0" opacity=".7"/>`,
+    // 5 touch grass: dizzy eyes, wobbly mouth, sweat, grass
+    `<path ${k} d="M25 35l8 8M33 35l-8 8M47 35l8 8M55 35l-8 8"/><path ${k} d="M30 56q3-3 5 0t5 0t5 0t5 0"/><path d="M62 24q4 7 0 10q-4-3 0-10z" fill="#6ec3ff" stroke="#17171c" stroke-width="2"/><path d="M10 78l4-10 3 10 4-12 3 12 4-9 3 9 4-11 3 11 4-10 3 10 4-12 3 12 4-9 3 9 4-10 2 10z" fill="#4cc06a" stroke="#17171c" stroke-width="2" stroke-linejoin="round"/>`,
+  ][i];
+  return `<svg class="mascot lv${i}" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="44" r="28" fill="${face}" stroke="#17171c" stroke-width="2.6"/>${extra}</svg>`;
+}
+let lastLvl = -1;
+function renderLevel(min) {
+  const i = lvlOf(min), next = LVL[i + 1], pct = next ? Math.round((min - LVL[i].at) / (next.at - LVL[i].at) * 100) : 100;
+  if (lastLvl >= 0 && i > lastLvl) toast(`${T("lvl_up")} ${T("lvl_" + i)}`);
+  lastLvl = i;
+  return `<div class="pomo-lvl lv${i}">${mascot(i)}<div class="lvl-txt"><small>${esc(T("lvl_n", { n: digits(i) }))} · ${esc(hm(min))}</small><b>${esc(T("lvl_" + i))}</b><span>${esc(T("lvl_" + i + "_s"))}</span>
+    ${next ? `<i class="lvl-bar" style="--p:${pct}%" title="${esc(T("lvl_next", { t: hm(next.at - min) }))}"></i>` : ""}</div></div>`;
+}
 function renderPomo() {
   if (!W().timer) return;
   const s = S(), today = stats[mzDayKey()] || { focusMin: 0, sessions: 0 };
@@ -505,6 +537,8 @@ function renderPomo() {
         </div>
       </div>
     </div>
+    ${pomo.mode === "focus" && pomo.status === "idle" ? `<div class="pomo-lens" role="group" aria-label="${esc(T("focus"))}">${[25, 50, 60, 120].map(m => `<button data-act="pomo-len" data-m="${m}" aria-pressed="${Number(s.focus) === m}">${esc(m >= 60 ? digits(m / 60) + " " + T("hr_short") : digits(m) + " " + T("min_short"))}</button>`).join("")}</div>` : ""}
+    ${renderLevel(today.focusMin)}
     <div id="prayerWarn"></div>`;
   updatePomoLive();
 }
@@ -518,7 +552,7 @@ function updatePomoLive() {
     const C = 2 * Math.PI * 15; $("#imBar").style.strokeDasharray = C; $("#imBar").style.strokeDashoffset = String(C * (left / total));
     d.classList.toggle("running", st === "running"); d.classList.toggle("paused", st === "paused"); d.classList.toggle("on-break", pomo.mode !== "focus"); d.classList.toggle("idle", st === "idle");
     // Idle: the mode and its length. Running or paused: the time left.
-    if (st === "idle") { im.textContent = digits(`${minutesFor(pomo.mode)}`); $("#imMode").textContent = `${({ focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode] || "")} · ${T("min_short")}`; }
+    if (st === "idle") { im.textContent = digits(mmss(left)); $("#imMode").textContent = ({ focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode] || ""); }
     $("#islandMini").title = `${T("card_pomo")} · ${$("#imMode").textContent} ${im.textContent}`;
   }
   const tb = $("#timerBadge"); if (tb) { const run = pomo.status === "running" || pomo.status === "paused"; tb.hidden = !run; if (run) tb.textContent = mmss(left); $("#timerBtn").classList.toggle("running", pomo.status === "running"); }
@@ -1160,6 +1194,7 @@ const A = {
   },
   "athan-stop": () => { MZSound?.stopAthan(); if (EXT) send({ type: "athan-stop" }); },
   "pomo-start": () => send({ type: "pomo-start", task: $("#pomoTask")?.value || "" }),
+  "pomo-len": el => { if (pomo.status !== "idle") return; S().focus = Number(el.dataset.m); save(); renderPomo(); },
   "pomo-chime": () => { S().sound.chime = S().sound.chime === false; save(); renderPomo(); if (S().sound.chime) globalThis.MZSound?.chime("focus", S().sound.volume); },
   "pomo-pause": () => send({ type: "pomo-pause" }), "pomo-reset": () => send({ type: "pomo-reset" }), "pomo-skip": () => send({ type: "pomo-skip" }),
   "pomo-mode": el => send({ type: "pomo-mode", mode: el.dataset.mode }),
