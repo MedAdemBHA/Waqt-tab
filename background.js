@@ -1,11 +1,14 @@
 /* Waqt background worker: focus timer, prayer alerts + athan, wird reminder, launchers, focus sounds, YouTube progress. */
-importScripts("prayer.js", "defaults.js");
+// Chrome runs this as a service worker (importScripts); Firefox loads it as an event page with prayer.js, defaults.js and sound.js listed first.
+if (typeof importScripts === "function") importScripts("prayer.js", "defaults.js");
+try { if (globalThis.browser?.runtime?.id) globalThis.chrome = globalThis.browser; } catch {} // Firefox: promise-based API
 
 const load = async () => {
   const r = await chrome.storage.local.get(["mz", "pomo"]);
   const mz = r.mz || structuredClone(MZ_DEFAULTS);
   mz.settings = { ...MZ_DEFAULTS.settings, ...(mz.settings || {}) };
-  for (const k of ["wird", "sound", "athan"]) mz.settings[k] = { ...MZ_DEFAULTS.settings[k], ...(mz.settings[k] || {}) };
+  for (const k of ["wird", "sound", "athan", "athkar"]) mz.settings[k] = { ...MZ_DEFAULTS.settings[k], ...(mz.settings[k] || {}) };
+  mz.settings.perPrayer = Object.fromEntries(Object.keys(MZ_DEFAULTS.settings.perPrayer).map(k => [k, { ...MZ_DEFAULTS.settings.perPrayer[k], ...(mz.settings.perPrayer?.[k] || {}) }]));
   mz.spaces ||= []; mz.sp ||= {};
   return { mz, pomo: { ...MZ_POMO, ...(r.pomo || {}) } };
 };
@@ -35,6 +38,12 @@ async function ensureOffscreen() {
 }
 // The sound page may still be loading right after it's created: retry until it answers.
 async function toSound(msg) {
+  // Firefox: the background page can play audio itself (no offscreen documents there).
+  if (!chrome.offscreen && globalThis.MZSound) {
+    if (msg.type === "athan") MZSound.athan(msg.url, msg.volume); else if (msg.type === "athan-stop") MZSound.stopAthan();
+    else if (msg.type === "ambient") MZSound.ambient(msg.kind, msg.volume);
+    return { ambient: MZSound.playing(), athan: MZSound.athanPlaying() };
+  }
   if (!(await ensureOffscreen())) return null;
   for (let i = 0; i < 8; i++) {
     try { const r = await chrome.runtime.sendMessage({ target: "offscreen", ...msg }); if (r) return r; } catch {}
@@ -44,10 +53,10 @@ async function toSound(msg) {
 }
 const playAthan = s => toSound({ type: "athan", url: mzAthanUrl(s.athan.voice), volume: s.sound.volume });
 // Broadcast: reaches the sound page and any open new tab playing the backup athan.
-const stopAthan = () => chrome.runtime.sendMessage({ target: "offscreen", type: "athan-stop" }).catch(() => {});
+const stopAthan = () => { if (!chrome.offscreen && globalThis.MZSound) MZSound.stopAthan(); return chrome.runtime.sendMessage({ target: "offscreen", type: "athan-stop" }).catch(() => {}); };
 async function syncAmbient(pomo, s) {
   const want = pomo.status === "running" && pomo.mode === "focus" ? s.sound.ambient || "off" : "off";
-  if (want === "off" && !(await chrome.offscreen?.hasDocument?.())) return;
+  if (want === "off" && chrome.offscreen && !(await chrome.offscreen.hasDocument?.())) return;
   toSound({ type: "ambient", kind: want, volume: s.sound.volume });
 }
 const PR = Object.fromEntries(PrayCalc.PRAYERS.map(([k, n, ar]) => [n, { key: k, ar }]));
@@ -128,15 +137,23 @@ async function schedulePrayers() {
   const all = await chrome.alarms.getAll();
   await Promise.all(all.filter(a => a.name.startsWith("prayer|")).map(a => chrome.alarms.clear(a.name)));
   const now = Date.now();
-  if (s.setup && s.prayerAlerts) {
+  await Promise.all(all.filter(a => a.name.startsWith("athkar|")).map(a => chrome.alarms.clear(a.name)));
+  if (s.setup) {
     for (const off of [0, 1]) {
       const d = new Date(); d.setDate(d.getDate() + off);
       const t = PrayCalc.compute(d, Number(s.lat), Number(s.lng), s.method, Number(s.asr) || 1, s.offsets);
       for (const [k, name] of PrayCalc.PRAYERS) {
+        const pp = s.perPrayer[k], alert = s.prayerAlerts && pp.notify, athan = s.athan.on && pp.athan;
         const at = t[k].getTime(), hm = t[k].toTimeString().slice(0, 5);
-        if (at > now) await chrome.alarms.create(`prayer|at|${name}|${hm}`, { when: at });
+        if ((alert || athan) && at > now) await chrome.alarms.create(`prayer|at|${name}|${hm}`, { when: at });
         const pre = at - (Number(s.alertMin) || 0) * 60000;
-        if (s.alertMin > 0 && pre > now) await chrome.alarms.create(`prayer|pre|${name}|${hm}`, { when: pre });
+        if (alert && s.alertMin > 0 && pre > now) await chrome.alarms.create(`prayer|pre|${name}|${hm}`, { when: pre });
+      }
+      // Athkar: morning after Fajr, evening after Asr.
+      if (s.athkar.remind && s.widgets?.athkar !== false) {
+        const m = t.fajr.getTime() + (Number(s.athkar.morningAfter) || 0) * 60000, e = t.asr.getTime() + (Number(s.athkar.eveningAfter) || 0) * 60000;
+        if (m > now) await chrome.alarms.create(`athkar|morning|${mzDayKey(d)}`, { when: m });
+        if (e > now) await chrome.alarms.create(`athkar|evening|${mzDayKey(d)}`, { when: e });
       }
     }
   }
@@ -160,8 +177,10 @@ async function prayerAlarm(name) {
     await stopAlarms(); pomo.remaining = Math.max(0, pomo.endsAt - Date.now()); pomo.status = "paused";
     await chrome.storage.local.set({ pomo }); await setBadge(pomo, s); paused = true;
   }
-  const athan = kind === "at" && s.athan.on;
+  const pp = s.perPrayer[info.key] || {}, athan = kind === "at" && s.athan.on && pp.athan;
   if (athan) playAthan(s);
+  // With the alert off but the athan on, one quiet notification still lets you stop it.
+  if (!(s.prayerAlerts && pp.notify) && !athan) return;
   notify(`at|${info.key}|${prayer}|${hm}`, {
     iconUrl: `icons/n-${info.key}.png`, title: `It's time for ${prayer} · ${info.ar}`,
     message: pick(LINES[info.key]), contextMessage: `${hm}${where}${paused ? " · focus timer paused" : ""}${athan ? " · close to stop the athan" : ""}`,
@@ -179,6 +198,7 @@ chrome.notifications.onButtonClicked.addListener(async (id, i) => {
     if (before < goal) { w.log[day] = goal; w.page += goal - before; if (w.page > 604) w.page = 1; await chrome.storage.local.set({ wird: w }); }
     return;
   }
+  if (kind === "athkar") { if (i === 0) openAthkar(key); return; }
   if (kind === "at") {
     stopAthan();
     if (hm === "test") return;
@@ -193,7 +213,7 @@ chrome.notifications.onButtonClicked.addListener(async (id, i) => {
   }
 });
 chrome.notifications.onClosed.addListener(id => { if (id.startsWith("at|")) stopAthan(); });
-chrome.notifications.onClicked.addListener(id => { if (id.startsWith("at|")) stopAthan(); chrome.notifications.clear(id); chrome.tabs.create({}); });
+chrome.notifications.onClicked.addListener(id => { if (id.startsWith("at|")) stopAthan(); chrome.notifications.clear(id); if (id.startsWith("athkar|")) return openAthkar(id.split("|")[1]); chrome.tabs.create({}); });
 
 // ---------- daily wird reminder ----------
 const getWird = async () => ({ ...MZ_WIRD, ...((await chrome.storage.local.get("wird")).wird || {}) });
@@ -285,6 +305,17 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   if (reason === "install") chrome.tabs.create({});
 });
 chrome.runtime.onStartup.addListener(scheduleAll);
+// ---------- athkar ----------
+const openAthkar = kind => chrome.tabs.create({ url: chrome.runtime.getURL(`newtab.html#athkar-${kind === "evening" ? "evening" : "morning"}`) });
+async function athkarAlarm(kind) {
+  const { athkar } = await chrome.storage.local.get("athkar");
+  if (athkar?.day === mzDayKey() && athkar?.done?.[kind]) return;
+  const m = kind === "morning";
+  notify(`athkar|${kind}`, { iconUrl: m ? "icons/n-fajr.png" : "icons/n-asr.png",
+    title: m ? "Morning athkar · أذكار الصباح" : "Evening athkar · أذكار المساء",
+    message: m ? "A few minutes of remembrance to start the day protected." : "Wind down the day with the evening remembrance.",
+    buttons: [{ title: "Open athkar" }, { title: "Later" }] });
+}
 chrome.alarms.onAlarm.addListener(async a => {
   if (a.name === "pomo-end") return finishPomo(false);
   if (a.name === "pomo-tick") { const { mz, pomo } = await load(); if (pomo.status === "running" && pomo.endsAt <= Date.now()) return finishPomo(false); return setBadge(pomo, mz.settings); }
@@ -292,6 +323,7 @@ chrome.alarms.onAlarm.addListener(async a => {
   if (a.name.startsWith("prayer|")) return prayerAlarm(a.name);
   if (a.name === "wird") return wirdAlarm();
   if (a.name.startsWith("mix|")) return mixAlarm(a.name);
+  if (a.name.startsWith("athkar|")) return athkarAlarm(a.name.split("|")[1]);
 });
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.target === "offscreen") return; // meant for sound.html
@@ -317,7 +349,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         return { level: level || "granted" };
       }
       case "athan-stop": stopAthan(); return {};
-      case "athan-status": { const has = await chrome.offscreen?.hasDocument?.(); const r = has ? await toSound({ type: "status" }) : null; return { athan: !!r?.athan }; }
+      case "athan-status": { if (!chrome.offscreen) return { athan: !!globalThis.MZSound?.athanPlaying() }; const has = await chrome.offscreen.hasDocument?.(); const r = has ? await toSound({ type: "status" }) : null; return { athan: !!r?.athan }; }
       case "mix-play": { const m = mz.sp[msg.space]?.mixes?.find(x => x.id === msg.id); if (m) await openMix(m); return {}; }
       default: return {};
     }

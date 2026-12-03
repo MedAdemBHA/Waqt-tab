@@ -1,3 +1,4 @@
+try { if (globalThis.browser?.runtime?.id) globalThis.chrome = globalThis.browser; } catch {} // Firefox: promise-based API
 "use strict";
 /* Waqt: new tab page.
    Storage keys: mz (settings, spaces and their data; written here), pomo / yt / stats (written by the worker),
@@ -56,8 +57,17 @@ const T = (k, v) => { let s = (MZ_I18N[S()?.lang] || MZ_I18N.en)[k] ?? MZ_I18N.e
 const COLORS = ["coral", "blue", "yellow", "mint", "lilac", "pink", "peach", "ink"];
 const TAGS = { Artifact: "lilac", App: "blue", Work: "coral", Learn: "mint", Life: "pink" };
 const COLS = ["ideas", "next", "building", "shipped"];
-const RECITERS = [["ar.alafasy", "Mishary Alafasy", 128], ["ar.husary", "Mahmoud Al-Husary", 128], ["ar.minshawi", "Al-Minshawi", 128], ["ar.abdulbasitmurattal", "Abdul Basit", 64], ["ar.mahermuaiqly", "Maher Al-Muaiqly", 128], ["ar.abdurrahmaansudais", "As-Sudais", 64], ["ar.saoodshuraym", "Ash-Shuraym", 64]];
+const RECITERS = [["ar.alafasy", "Mishary Alafasy", 128], ["ar.husary", "Mahmoud Al-Husary", 128], ["ar.minshawi", "Al-Minshawi", 128], ["ar.abdulbasitmurattal", "Abdul Basit", 64], ["ar.mahermuaiqly", "Maher Al-Muaiqly", 128], ["ar.abdurrahmaansudais", "As-Sudais", 64], ["ar.saoodshuraym", "Ash-Shuraym", 64], ["ar.hudhaify", "Ali Al-Hudhaify", 128], ["ar.muhammadayyoub", "Muhammad Ayyub", 128], ["ar.ahmedajamy", "Ahmed Al-Ajamy", 128], ["ar.shaatree", "Abu Bakr Ash-Shatri", 128], ["ar.abdullahbasfar", "Abdullah Basfar", 192], ["ar.hanirifai", "Hani Ar-Rifai", 64], ["ar.muhammadjibreel", "Muhammad Jibreel", 128]];
 
+const CARDS = ["hero", "verse", "athkar", "wird", "pomo", "today", "yt"];
+function cleanLayout(l) {
+  const D = MZ_DEFAULTS.settings.layout, seen = new Set(), keep = a => (Array.isArray(a) ? a : []).filter(id => CARDS.includes(id) && !seen.has(id) && seen.add(id));
+  const out = { ...D, ...(l || {}), main: keep(l?.main || D.main), side: [] }; out.side = keep(l?.side || D.side);
+  for (const id of CARDS) if (!seen.has(id)) (D.main.includes(id) ? out.main : out.side).push(id);
+  if (!["start", "end"].includes(out.sideAt)) out.sideAt = "end";
+  if (!["narrow", "normal", "wide"].includes(out.sideW)) out.sideW = "normal";
+  return out;
+}
 function normalize(m) {
   const D = MZ_DEFAULTS;
   m = m || structuredClone(D);
@@ -66,6 +76,9 @@ function normalize(m) {
   m.settings.wird = { ...D.settings.wird, ...(m.settings.wird || {}) };
   m.settings.sound = { ...D.settings.sound, ...(m.settings.sound || {}) };
   m.settings.athan = { ...D.settings.athan, ...(m.settings.athan || {}) };
+  m.settings.athkar = { ...D.settings.athkar, ...(m.settings.athkar || {}) };
+  m.settings.perPrayer = Object.fromEntries(Object.keys(D.settings.perPrayer).map(k => [k, { ...D.settings.perPrayer[k], ...(m.settings.perPrayer?.[k] || {}) }]));
+  m.settings.layout = cleanLayout(m.settings.layout);
   if (!Array.isArray(m.spaces) || !m.spaces.length) m.spaces = structuredClone(D.spaces);
   m.sp ||= {};
   for (const sp of m.spaces) m.sp[sp.id] = { ...MZ_EMPTY_SPACE(), ...(m.sp[sp.id] || {}) };
@@ -136,16 +149,101 @@ function applyLang() {
   document.documentElement.lang = locale();
   document.documentElement.dir = S().lang === "ar" ? "rtl" : "ltr";
 }
+// Which widget switch shows each card (the clock + prayers always show).
+const CARD_WIDGET = { verse: "verse", athkar: "athkar", wird: "wird", pomo: "timer", today: "today", yt: "youtube" };
+let editing = false;
+function slotFor(id) {
+  const el = document.getElementById(id); if (!el) return null;
+  if (el.parentElement?.classList.contains("slot")) return el.parentElement;
+  const slot = document.createElement("div"); slot.className = "slot"; slot.dataset.card = id;
+  el.before(slot); slot.append(el);
+  slot.insertAdjacentHTML("beforeend", `<div class="edit-bar" role="toolbar">
+    <span class="grip" aria-hidden="true">⠿</span><b class="edit-name"></b>
+    <button class="icon-btn small" data-act="lay-up" data-card="${id}">↑</button>
+    <button class="icon-btn small" data-act="lay-down" data-card="${id}">↓</button>
+    <button class="icon-btn small" data-act="lay-col" data-card="${id}">⇄</button>
+    ${CARD_WIDGET[id] ? `<button class="icon-btn small" data-act="lay-hide" data-card="${id}">👁</button>` : ""}</div>`);
+  return slot;
+}
 function applyLayout() {
-  const w = W(), today = S().view === "today";
+  const w = W(), today = S().view === "today" || !!S().zen, L = S().layout;
   document.body.classList.toggle("zen", !!S().zen);
   $("#zenBtn").setAttribute("aria-pressed", String(!!S().zen));
-  $("#v-today").hidden = !today; $("#v-projects").hidden = S().view !== "projects"; $("#v-ideas").hidden = S().view !== "ideas"; $("#v-journal").hidden = S().view !== "journal";
-  $("#links").hidden = !w.links; $("#verse").hidden = !w.verse; $("#pomo").hidden = !w.timer;
-  $("#today").hidden = !w.today; $("#yt").hidden = !w.youtube; $("#wird").hidden = !w.wird;
-  const sideEmpty = !w.timer && !w.wird && (S().zen || (!w.today && !w.youtube));
-  $(".col-side").hidden = sideEmpty; $(".canvas").classList.toggle("single", sideEmpty);
+  $("#v-today").hidden = !today; $("#v-projects").hidden = today || S().view !== "projects"; $("#v-ideas").hidden = today || S().view !== "ideas"; $("#v-journal").hidden = today || S().view !== "journal";
+  $("#links").hidden = !w.links;
+  const ZEN_CARDS = ["hero", "verse", "athkar", "pomo"];
+  const main = $(".col-main"), side = $(".col-side"), shown = id => (!CARD_WIDGET[id] || w[CARD_WIDGET[id]]) && (!S().zen || ZEN_CARDS.includes(id));
+  const docked = S().timerDock !== "page" && !S().zen; // the simple view shows the timer in the page
+  if (docked) { const ps = slotFor("pomo"); if (ps && ps.parentElement !== $("#timerDock")) $("#timerDock").append(ps); if (ps) { ps.hidden = false; ps.classList.remove("is-off"); } }
+  $("#timerBtn").hidden = !docked || !w.timer;
+  $("#timerDrawer").classList.toggle("left", S().timerSide === "left"); $("#timerDrawer").classList.toggle("right", S().timerSide !== "left");
+  for (const [col, ids] of [[main, L.main], [side, L.side]]) for (const id of ids) {
+    if (id === "pomo" && docked) continue;
+    const slot = slotFor(id); if (!slot) continue;
+    if (slot.parentElement !== col || col.lastElementChild !== slot) col.append(slot);
+    const on = shown(id); slot.hidden = !on && !editing; slot.classList.toggle("is-off", !on);
+    const nm = $(".edit-name", slot); if (nm) nm.textContent = T("card_" + id);
+    const hb = $('[data-act="lay-hide"]', slot); if (hb) { hb.textContent = on ? "👁" : "🚫"; hb.title = on ? T("hide") : T("show"); }
+    $('[data-act="lay-up"]', slot).title = T("move_up"); $('[data-act="lay-down"]', slot).title = T("move_down"); $('[data-act="lay-col"]', slot).title = T("move_col");
+  }
+  const vis = col => [...col.children].some(c => !c.hidden);
+  const sideEmpty = !vis(side), mainEmpty = !vis(main);
+  side.hidden = sideEmpty && !editing; main.hidden = mainEmpty && !editing;
+  const cv = $(".canvas");
+  cv.classList.toggle("single", (sideEmpty || mainEmpty) && !editing);
+  cv.classList.toggle("side-start", L.sideAt === "start");
+  cv.dataset.sw = L.sideW;
+  document.body.classList.toggle("editing", editing);
+  renderLayoutDock();
 }
+function renderLayoutDock() {
+  let d = $("#layoutDock");
+  if (!editing) { if (d) d.hidden = true; return; }
+  if (!d) { d = document.createElement("div"); d.id = "layoutDock"; d.className = "layout-dock"; d.setAttribute("role", "toolbar"); document.body.append(d); }
+  d.hidden = false;
+  const L = S().layout;
+  d.innerHTML = `<b>✥ ${esc(T("edit_layout"))}</b><span class="muted">${esc(T("layout_hint"))}</span>
+    <div class="seg">${[["start", T("side_start")], ["end", T("side_end")]].map(([v, l]) => `<button data-act="lay-side" data-v="${v}" aria-pressed="${L.sideAt === v}">${esc(l)}</button>`).join("")}</div>
+    <div class="seg">${["narrow", "normal", "wide"].map(v => `<button data-act="lay-width" data-v="${v}" aria-pressed="${L.sideW === v}">${esc(T("sw_" + v))}</button>`).join("")}</div>
+    <button class="btn small ghost" data-act="lay-reset">${esc(T("reset"))}</button>
+    <button class="btn small primary" data-act="lay-done">${esc(T("done"))}</button>`;
+}
+// Focus timer as a panel that slides in from the side.
+document.addEventListener("pointerdown", e => {
+  const d = $("#timerDrawer"); if (!d?.classList.contains("open")) return;
+  if (!d.contains(e.target) && !e.target.closest("#timerBtn, .dd-menu")) timerDrawer(false);
+}, true);
+function timerDrawer(open) {
+  const d = $("#timerDrawer"), on = open ?? !d.classList.contains("open");
+  d.classList.toggle("open", on); d.setAttribute("aria-hidden", String(!on));
+  $("#timerBtn").setAttribute("aria-expanded", String(on));
+  $("#timerTitle").textContent = T("card_pomo");
+  d.classList.toggle("left", S().timerSide === "left"); d.classList.toggle("right", S().timerSide !== "left");
+  if (on) setTimeout(() => $("#timerDrawer .pomo button, #timerDrawer button")?.focus(), 250);
+}
+function layMove(id, fn) {
+  const L = S().layout, col = L.main.includes(id) ? "main" : "side", arr = L[col], i = arr.indexOf(id);
+  fn(L, col, arr, i); S().layout = cleanLayout(L); save(); vt(applyLayout);
+}
+function setEditing(on) {
+  editing = on; document.querySelectorAll(".slot").forEach(sl => { sl.draggable = on; });
+  vt(applyLayout);
+}
+// Drag and drop between and within the two columns.
+let layDrag = null;
+document.addEventListener("dragstart", e => { const sl = e.target.closest?.(".slot"); if (!editing || !sl) return; layDrag = sl.dataset.card; sl.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", layDrag); });
+document.addEventListener("dragend", () => { $$(".slot.dragging").forEach(x => x.classList.remove("dragging")); $$(".col.drop").forEach(c => c.classList.remove("drop")); layDrag = null; });
+document.addEventListener("dragover", e => {
+  if (!editing || !layDrag) return; const col = e.target.closest?.(".col"); if (!col) return;
+  e.preventDefault(); $$(".col.drop").forEach(c => { if (c !== col) c.classList.remove("drop"); }); col.classList.add("drop");
+  const after = [...col.querySelectorAll(":scope > .slot:not(.dragging)")].find(sl => e.clientY < sl.getBoundingClientRect().top + sl.offsetHeight / 2);
+  const me = $(`.slot[data-card="${layDrag}"]`); if (after) { if (me.nextElementSibling !== after) col.insertBefore(me, after); } else if (col.lastElementChild !== me) col.append(me);
+});
+document.addEventListener("drop", e => {
+  if (!editing || !layDrag) return; e.preventDefault();
+  const L = S().layout; L.main = [...$(".col-main").children].map(c => c.dataset.card).filter(Boolean); L.side = [...$(".col-side").children].map(c => c.dataset.card).filter(Boolean);
+  S().layout = cleanLayout(L); save(); applyLayout();
+});
 
 // ---------- header & switchers ----------
 function renderTop() {
@@ -156,7 +254,7 @@ function renderTop() {
   $("#date").textContent = { greg, hijri: hj ? `${wd} · ${hj}` : greg, hijri_first: hj ? `${wd} · ${hj} · ${now.toLocaleDateString(locale(), { day: "numeric", month: "long" })}` : greg }[S().dateShow] || (hj ? `${greg} · ${hj}` : greg);
   $("#greet").textContent = `${g}${name ? (S().lang === "ar" ? " يا " : ", ") + name : ""}`;
   $("#q").placeholder = T("search_ph"); $("#q").setAttribute("aria-label", T("search_ph"));
-  for (const [id, k] of [["zenBtn", "focus_mode"], ["themeBtn", "theme"], ["settingsBtn", "settings"]]) { $("#" + id).setAttribute("aria-label", T(k)); $("#" + id).title = T(k); }
+  for (const [id, k] of [["timerBtn", "card_pomo"], ["zenBtn", "focus_mode"], ["themeBtn", "theme"], ["settingsBtn", "settings"]]) { $("#" + id).setAttribute("aria-label", T(k)); $("#" + id).title = T(k); }
 }
 function renderSubbar() {
   $("#spaces").innerHTML = mz.spaces.map((s, i) => `<button role="tab" class="space-pill" data-color="${esc(s.color)}" data-act="space" data-id="${esc(s.id)}" aria-selected="${s.id === SPACE().id}" title="Alt+${i + 1}"><span aria-hidden="true">${esc(s.emoji)}</span>${esc(s.name)}</button>`).join("")
@@ -265,7 +363,8 @@ function renderPlayer() { // the verse as a mushaf page: surah band, details, wh
     </div>
     <footer class="recite">
       <button class="icon-btn nav" data-act="ayah-prev" aria-label="${esc(T("prev_ayah"))}" title="${esc(T("prev_ayah"))}">${ICON.chev}</button>
-      <button class="listen-pill ${reciting ? "on" : ""}" data-act="verse-play"><span class="fill" id="plBar"></span><span class="lbl">${reciting ? ICON.pause : ICON.play}<span>${esc(reciting ? T("pause") : T("listen"))}</span><small>${esc(reciter()[1])}</small></span></button>
+      <button class="listen-pill ${reciting ? "on" : ""}" data-act="verse-play"><span class="fill" id="plBar"></span><span class="lbl">${reciting ? ICON.pause : ICON.play}<span>${esc(reciting ? T("pause") : T("listen"))}</span></span></button>
+      <select class="mini-select reciter-pick" data-set="reciter" aria-label="${esc(T("reciter"))}" title="${esc(T("reciter"))}">${RECITERS.map(([id, n]) => opt(id, S().reciter, n)).join("")}</select>
       <button class="icon-btn nav fwd" data-act="ayah-next" aria-label="${esc(T("next_ayah"))}" title="${esc(T("next_ayah"))}">${ICON.chev}</button>
       <label class="keep" title="${esc(T("keep_playing"))}"><input type="checkbox" data-act="ayah-loop" ${player.loop ? "checked" : ""}><span>${esc(T("keep_playing"))}</span></label>
     </footer>`;
@@ -393,6 +492,7 @@ function renderPomo() {
 function updatePomoLive() {
   const left = pomoLeft(), total = minutesFor(pomo.mode) * 60000;
   const t = $("#pomoTime"); if (t) t.textContent = mmss(left);
+  const tb = $("#timerBadge"); if (tb) { const run = pomo.status === "running" || pomo.status === "paused"; tb.hidden = !run; if (run) tb.textContent = mmss(left); $("#timerBtn").classList.toggle("running", pomo.status === "running"); }
   const bar = $("#ringBar"); if (bar) bar.setAttribute("stroke-dashoffset", String(CIRC * (1 - Math.min(1, left / total))));
   document.title = pomo.status === "running" ? `${mmss(left)} · ${pomo.mode === "focus" ? T("focus") : T("brk")}` : "New Tab";
   const w = $("#prayerWarn");
@@ -427,8 +527,24 @@ function renderToday() {
 }
 
 // ---------- shortcuts + pinned projects (per space) ----------
+const IS_CHROME = !!globalThis.chrome?.runtime?.getURL && !/Firefox\//.test(navigator.userAgent);
 const favicon = url => (EXT ? `${chrome.runtime.getURL("/_favicon/")}?pageUrl=${encodeURIComponent(url)}&size=32` : "");
-const iconFor = (url, label) => (EXT ? `<img src="${esc(favicon(url))}" alt="">` : `<span class="letter">${esc((label || "?")[0].toUpperCase())}</span>`);
+// Real site icons: fetched by domain (DuckDuckGo's icon service), with Chrome's own as a second try and a letter as the last.
+const host = url => { try { return new URL(url).hostname; } catch { return ""; } };
+const letterIcon = label => `<span class="letter">${esc((label || "?").trim()[0]?.toUpperCase() || "?")}</span>`;
+function iconFor(url, label) {
+  const h = host(url);
+  if (!h || S().siteIcons === "letters") return EXT && h && IS_CHROME ? `<img src="${esc(favicon(url))}" alt="">` : letterIcon(label);
+  const second = EXT && IS_CHROME ? favicon(url) : "";
+  return `<img class="site-ic" src="https://icons.duckduckgo.com/ip3/${esc(h)}.ico" alt="" loading="lazy" data-second="${esc(second)}" data-letter="${esc((label || "?").trim()[0]?.toUpperCase() || "?")}">`;
+}
+// A missing or blank icon falls back: Chrome's icon, then the letter.
+document.addEventListener("error", e => {
+  const img = e.target; if (!(img instanceof HTMLImageElement) || !img.classList.contains("site-ic")) return;
+  if (img.dataset.second) { img.src = img.dataset.second; img.dataset.second = ""; return; }
+  const sp = document.createElement("span"); sp.className = "letter"; sp.textContent = img.dataset.letter || "?"; img.replaceWith(sp);
+}, true);
+document.addEventListener("load", e => { const img = e.target; if (img instanceof HTMLImageElement && img.classList.contains("site-ic") && img.naturalWidth <= 1) img.dispatchEvent(new Event("error")); }, true);
 function renderLinks() {
   if (!W().links) return;
   const sp = SP();
@@ -455,7 +571,7 @@ function renderMixes() {
     <div class="shelf-head"><span class="sticker s-coral tilt">⚡ ${esc(T("mixes"))}</span><span class="mono-label">${esc(T("mixes_sub"))}</span></div>
     <div class="shelf">${mixes.map(m => `
       <article class="mix" data-color="${esc(m.color)}">
-        <button class="mix-cover" data-act="mix-play" data-id="${esc(m.id)}" aria-label="${esc(T("play_mix"))} ${esc(m.name)}" title="${esc(m.links.map(l => l.label).join(" · "))}">
+        <button class="mix-cover" data-act="mix-play" data-id="${esc(m.id)}" data-name="${esc(m.name)}" aria-label="${esc(T("play_mix"))} ${esc(m.name)}" title="${esc(m.links.map(l => l.label).join(" · "))}">
           <span class="mix-emoji" aria-hidden="true">${esc(m.emoji)}</span>
           <span class="mix-favs" aria-hidden="true">${favStack(m.links)}</span>
           <span class="mix-play" aria-hidden="true">${ICON.open}</span>
@@ -739,7 +855,13 @@ function openSettings(focus) {
         <button class="btn small" data-act="space-add" style="align-self:flex-start">${esc(T("add_space"))}</button>
       </div>
       <div class="section"><h3>${esc(T("show_on_page"))}</h3>
-        <div class="toggles">${["links", "mixes", "verse", "wird", "timer", "today", "youtube"].map(k => chk("data-widget", k, w[k], T("w_" + k))).join("")}</div>
+        <div class="toggles">${["links", "mixes", "verse", "athkar", "wird", "timer", "today", "youtube"].map(k => chk("data-widget", k, w[k], T("w_" + k))).join("")}</div>
+        <div class="form-row">
+          <label class="field">${esc(T("timer_place"))}<select data-set="timerDock">${opt("drawer", s.timerDock, T("timer_drawer"))}${opt("page", s.timerDock, T("timer_page"))}</select></label>
+          <label class="field">${esc(T("timer_side"))}<select data-set="timerSide">${opt("right", s.timerSide, T("side_right"))}${opt("left", s.timerSide, T("side_left"))}</select></label>
+          <label class="field">${esc(T("site_icons"))}<select data-set="siteIcons">${opt("web", s.siteIcons, T("icons_web"))}${opt("letters", s.siteIcons, T("icons_letters"))}</select></label>
+          <div class="row" style="align-self:flex-end"><button class="btn small" data-act="layout-edit">✥ ${esc(T("edit_layout"))}</button></div>
+        </div>
       </div>
       <div class="section"><h3>${esc(T("you_place"))}</h3>
         <label class="field">${esc(T("your_name"))}<input type="text" data-set="name" value="${esc(s.name)}" maxlength="30" placeholder="${esc(T("name_ph"))}"></label>
@@ -756,13 +878,22 @@ function openSettings(focus) {
             <label class="field">${esc(T("calculation"))}<select id="sMethod" data-set="method">${Object.entries(P.METHODS).map(([k, m]) => opt(k, s.method, m.name)).join("")}</select></label>
             <label class="field">${esc(T("asr"))}<select data-set="asr">${opt(1, s.asr, T("asr_std"))}${opt(2, s.asr, T("asr_hanafi"))}</select></label>
           </div>
-          <span class="mono-label muted">${esc(T("adjust_mosque"))}</span>
-          <div class="form-row">${P.PRAYERS.map(([k]) => `<label class="field">${esc(pName(k))}<input type="number" data-off="${k}" value="${esc(s.offsets?.[k] || 0)}"></label>`).join("")}</div>
         </div></details>
       </div>
       <div class="section"><h3>${esc(T("reminders"))} · ${esc(T("sound"))}</h3>
         <div class="form-row"><label class="field">${esc(T("remind_before"))}<select data-set="alertMin">${[0, 5, 10, 15, 20].map(m => opt(m, s.alertMin, m ? T("min", { n: m }) : T("off"))).join("")}</select></label></div>
         ${chk("data-set", "prayerAlerts", s.prayerAlerts, T("notify_pray"))}
+        <div class="pp-table" role="table" aria-label="${esc(T("by_prayer"))}">
+          <div class="pp-row pp-head" role="row"><span>${esc(T("by_prayer"))}</span><span>${esc(T("time"))}</span><span title="${esc(T("adjust_mosque"))}">± ${esc(T("min_short"))}</span><span>🔊 ${esc(T("athan"))}</span><span>🔔 ${esc(T("alert"))}</span></div>
+          ${(() => { const t = prayerDay(); return P.PRAYERS.map(([k]) => `<div class="pp-row" role="row">
+            <b>${esc(pName(k))}<small lang="ar">${esc(P.PRAYERS.find(p => p[0] === k)[2])}</small></b>
+            <span class="mono pp-time"><bdi>${fmt(t[k])}</bdi></span>
+            <input type="number" class="pp-off" min="-60" max="60" data-off="${k}" value="${esc(s.offsets?.[k] || 0)}" aria-label="${esc(T("adjust_mosque"))} · ${esc(pName(k))}">
+            <label class="switch"><input type="checkbox" data-pp="${k}|athan" ${s.perPrayer[k].athan ? "checked" : ""} aria-label="${esc(T("athan"))} · ${esc(pName(k))}"><i></i></label>
+            <label class="switch"><input type="checkbox" data-pp="${k}|notify" ${s.perPrayer[k].notify ? "checked" : ""} aria-label="${esc(T("alert"))} · ${esc(pName(k))}"><i></i></label>
+          </div>`).join(""); })()}
+        </div>
+        <span class="mono-label muted">${esc(T("adjust_mosque"))}</span>
         ${chk("data-set", "pauseForPrayer", s.pauseForPrayer, T("pause_prayer"))}
         ${chk("data-athan", "on", s.athan.on, T("athan_on"))}
         <div class="form-row">
@@ -771,6 +902,13 @@ function openSettings(focus) {
         </div>
         <label class="field">${esc(T("volume"))}<input type="range" min="0.1" max="1" step="0.1" data-snd="volume" value="${esc(snd.volume)}"></label>
         <span class="mono-label muted">${esc(T("athan_note"))}</span>
+      </div>
+      <div class="section"><h3>📿 ${esc(T("athkar"))}</h3>
+        ${chk("data-athkar", "remind", s.athkar.remind, T("athkar_remind"))}
+        <div class="form-row">
+          <label class="field">${esc(T("athkar_morning_at"))}<select data-athkar="morningAfter">${[0, 10, 15, 30, 45, 60].map(m => opt(m, s.athkar.morningAfter, T("after_fajr", { n: m }))).join("")}</select></label>
+          <label class="field">${esc(T("athkar_evening_at"))}<select data-athkar="eveningAfter">${[0, 10, 15, 30, 45, 60].map(m => opt(m, s.athkar.eveningAfter, T("after_asr", { n: m }))).join("")}</select></label>
+        </div>
       </div>
       <div class="section"><h3>${esc(T("wird_settings"))}</h3>
         ${chk("data-wird", "on", wd.on, T("wird_on"))}
@@ -815,6 +953,7 @@ function openSettings(focus) {
 }
 function closeOverlay() {
   const o = $("#overlay"); if (!o.children.length) return;
+  athView = null;
   if (calm()) { o.innerHTML = ""; return; }
   const kids = [...o.children]; o.classList.add("closing");
   setTimeout(() => { kids.forEach(k => k.remove()); if (!o.children.length) { o.classList.remove("closing"); o.innerHTML = ""; } }, 180);
@@ -827,6 +966,8 @@ function settingChanged(key, raw) {
   else s[key] = String(raw).slice(0, 60);
   if (key === "city") { const c = P.CITIES.find(c => c[0] === raw); if (c) { s.lat = c[1]; s.lng = c[2]; s.method = c[3]; if ($("#sLat")) { $("#sLat").value = c[1]; $("#sLng").value = c[2]; $("#sMethod").value = c[3]; } } }
   if (key === "theme") applyTheme();
+  if (key === "timerDock") { timerDrawer(false); applyLayout(); }
+  if (key === "siteIcons") { renderAll(); if (S().view !== "today") renderView(); }
   save(); send({ type: "settings-changed" });
   renderTop(); renderHero(); renderPomo();
   if (["inspiration", "translation"].includes(key)) { player.data = null; loadVerse(player.n); }
@@ -834,7 +975,7 @@ function settingChanged(key, raw) {
 }
 function widgetChanged(key, on) {
   W()[key] = on; save(); applyLayout();
-  ({ links: renderLinks, mixes: renderMixes, verse: () => loadVerse(), timer: renderPomo, today: renderToday, youtube: renderYt, wird: renderWird })[key]?.();
+  ({ links: renderLinks, mixes: renderMixes, athkar: renderAthkar, verse: () => loadVerse(), timer: renderPomo, today: renderToday, youtube: renderYt, wird: renderWird })[key]?.();
 }
 function setLang(l) { S().lang = l; save(); applyLang(); renderAll(); if (player.data) renderPlayer(); else loadVerse(); openSettings(); }
 function locate(onDone) {
@@ -892,13 +1033,13 @@ function showOnboarding() {
 }
 
 // ---------- render & tick ----------
-function renderAll() { applyLayout(); renderTop(); renderSubbar(); renderHero(); renderWird(); renderPomo(); renderYt(); renderView(); tick(); }
+function renderAll() { applyLayout(); renderTop(); renderSubbar(); renderHero(); renderAthkar(); renderWird(); renderPomo(); renderYt(); renderView(); tick(); }
 let lastMin = -1, lastDay = "";
 // Backup for the athan: if this tab is open at prayer time and the background didn't start it, play it here.
 let athanDone = "";
 async function athanBackup(now) {
   if (!S().athan.on || document.hidden) return;
-  const cur = currentPrayer(now, prayerDay(now)); if (!cur || isPrayed(cur.key)) return;
+  const cur = currentPrayer(now, prayerDay(now)); if (!cur || isPrayed(cur.key) || !S().perPrayer[cur.key]?.athan) return;
   const id = mzDayKey(now) + cur.key; if (athanDone === id || now - cur.at > 90000 || now < cur.at) return;
   athanDone = id; await new Promise(r => setTimeout(r, 3500));
   if (MZSound?.athanPlaying()) return;
@@ -947,6 +1088,25 @@ const A = {
   "wird-restart": () => { wird.start = mzDayKey(); saveWird(); renderWird(); toast(T("path_restarted")); },
   // Preview plays right here (your click allows sound); stop silences both the page and the background.
   "athan-preview": () => { if (EXT) send({ type: "athan-stop" }); MZSound?.athan(mzAthanUrl(S().athan.voice), S().sound.volume); },
+  "timer-open": () => timerDrawer(),
+  "timer-close": () => timerDrawer(false),
+  "layout-edit": () => { closeOverlay(); setEditing(true); },
+  "lay-done": () => setEditing(false),
+  "lay-reset": () => { S().layout = cleanLayout(null); save(); vt(applyLayout); },
+  "lay-side": el => { S().layout.sideAt = el.dataset.v; save(); vt(applyLayout); },
+  "lay-width": el => { S().layout.sideW = el.dataset.v; save(); vt(applyLayout); },
+  "lay-up": el => layMove(el.dataset.card, (L, col, arr, i) => { if (i > 0) [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; }),
+  "lay-down": el => layMove(el.dataset.card, (L, col, arr, i) => { if (i < arr.length - 1) [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]]; }),
+  "lay-col": el => layMove(el.dataset.card, (L, col, arr, i) => { arr.splice(i, 1); L[col === "main" ? "side" : "main"].push(el.dataset.card); }),
+  "lay-hide": el => { const k = CARD_WIDGET[el.dataset.card]; if (k) widgetChanged(k, !W()[k]); },
+  "ath-card": el => { athCardKind = el.dataset.kind; renderAthkar(); },
+  "ath-open": el => openAthkar(el.dataset.kind, Number(el.dataset.i)),
+  "ath-kind": el => openAthkar(el.dataset.kind),
+  "ath-go": el => { athView.i = Number(el.dataset.i); renderAthModal(); const y = athList(athView.kind)[athView.i]; if (y.q && !athQ[y.q]) athLoadQ(y.q).then(renderAthModal); },
+  "ath-prev": () => { if (athView.i > 0) { athView.i--; renderAthModal(); } },
+  "ath-next": () => { if (athView.i < athList(athView.kind).length - 1) { athView.i++; renderAthModal(); const y = athList(athView.kind)[athView.i]; if (y.q && !athQ[y.q]) athLoadQ(y.q).then(renderAthModal); } },
+  "ath-tap": () => athTap(),
+  "ath-reset": () => { const k = athView.kind; athList(k).forEach((x, i) => delete ath.c[`${k}:${i}`]); delete ath.done[k]; athSave(); athView.i = 0; renderAthModal(); renderAthkar(); },
   "athan-test": async () => {
     if (!EXT) return toast(T("test_notif_ext"));
     const r = await send({ type: "test-prayer" });
@@ -999,6 +1159,13 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("keydown", e => {
   if (ddOpen) return;
+  if (athView && $(".ath-modal")) {
+    if (e.key === " " || e.key === "Enter") { if (!e.target.closest?.("button") || e.target.closest(".ath-tap")) { e.preventDefault(); athTap(); return; } }
+    const rtl = document.documentElement.dir === "rtl";
+    if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) { e.preventDefault(); return A["ath-next"](); }
+    if (e.key === (rtl ? "ArrowRight" : "ArrowLeft")) { e.preventDefault(); return A["ath-prev"](); }
+  }
+  if (e.key === "Escape" && $("#timerDrawer").classList.contains("open")) { timerDrawer(false); return; }
   if (e.key === "Escape") { if ($("#overlay").innerHTML && !$(".onboard")) closeOverlay(); else if (addingLink) { addingLink = false; renderLinks(); } return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
   if (e.key === "Enter" && document.activeElement?.classList.contains("idea")) { openIdea(document.activeElement.dataset.id); return; }
@@ -1044,8 +1211,13 @@ document.addEventListener("change", e => {
   if (t.dataset.task) { const task = SP().tasks.find(x => x.id === t.dataset.task); if (task) { task.done = t.checked; save(); renderToday(); } }
   else if (t.dataset.widget) widgetChanged(t.dataset.widget, t.checked);
   else if (t.dataset.set) settingChanged(t.dataset.set, t.type === "checkbox" ? t.checked : t.value);
-  else if (t.dataset.off) { (S().offsets ||= {})[t.dataset.off] = Number(t.value) || 0; save(); send({ type: "settings-changed" }); renderHero(); }
+  else if (t.dataset.off) {
+    (S().offsets ||= {})[t.dataset.off] = Math.max(-60, Math.min(60, Number(t.value) || 0)); save(); send({ type: "settings-changed" }); renderHero();
+    const tm = t.closest(".pp-row")?.querySelector(".pp-time bdi"); if (tm) tm.textContent = fmt(prayerDay()[t.dataset.off]);
+  }
   else if (t.dataset.wird) { const w = S().wird, k = t.dataset.wird; w[k] = t.type === "checkbox" ? t.checked : k === "remindAt" ? t.value : Number(t.value) || w[k]; save(); send({ type: "settings-changed" }); renderWird(); }
+  else if (t.dataset.pp) { const [k, f] = t.dataset.pp.split("|"); S().perPrayer[k][f] = t.checked; save(); send({ type: "settings-changed" }); }
+  else if (t.dataset.athkar) { const a = S().athkar, k = t.dataset.athkar; a[k] = t.type === "checkbox" ? t.checked : Number(t.value) || 0; save(); send({ type: "settings-changed" }); }
   else if (t.dataset.athan) { const a = S().athan; a[t.dataset.athan] = t.type === "checkbox" ? t.checked : t.value; save(); }
   else if (t.dataset.snd) { const sn = S().sound; sn[t.dataset.snd] = t.type === "checkbox" ? t.checked : Number(t.value); save(); send({ type: "settings-changed" }); if (player.audio) player.audio.volume = Number(sn.volume); }
   else if (t.id === "wPage") { wird.page = Math.min(604, Math.max(1, Number(t.value) || 1)); saveWird(); renderWird(); }
@@ -1087,6 +1259,98 @@ $("#themeBtn").addEventListener("click", () => {
   const order = ["auto", "light", "dark"], next = order[(order.indexOf(S().theme) + 1) % 3];
   vt(() => { S().theme = next; applyTheme(); }); save(); toast(next === "auto" ? T("theme_auto_t") : T("theme_t", { t: T("theme_" + next) }));
 });
+
+// ---------- athkar: morning, evening, after prayer ----------
+let ath = { day: "", c: {}, done: {} }, athQ = {}, athView = null, athCardKind = "", athT;
+const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+const ATH_KINDS = [["morning", "☀️"], ["evening", "🌙"], ["prayer", "🕌"]];
+const athList = k => MZ_ATHKAR[k] || [];
+const athCount = (k, i) => ath.c[`${k}:${i}`] || 0;
+const athDoneN = k => athList(k).filter((x, i) => athCount(k, i) >= x.n).length;
+function athFresh() { const d = mzDayKey(); if (ath.day !== d) ath = { day: d, c: {}, done: {} }; }
+function athSave() { clearTimeout(athT); athT = setTimeout(() => store.set({ athkar: ath }), 250); }
+function athSuggest() {
+  const now = new Date(), t = prayerDay(now);
+  if (now >= t.fajr && now < t.dhuhr) return "morning";
+  if (now >= t.asr && now < t.isha) return "evening";
+  return "prayer";
+}
+async function athLoadQ(q) {
+  if (athQ[q]) return athQ[q];
+  try {
+    const ayah = q.includes(":"), r = await fetch(`https://api.alquran.cloud/v1/${ayah ? "ayah" : "surah"}/${q}/quran-uthmani`); if (!r.ok) return null;
+    const d = (await r.json()).data;
+    const parts = ayah ? [{ n: d.numberInSurah, t: d.text }] : d.ayahs.map(a => ({ n: a.numberInSurah, t: a.text }));
+    if (!ayah && parts[0] && parts[0].t.startsWith("بِسْمِ")) parts[0].t = parts[0].t.split(" ").slice(4).join(" "); // the basmala is shown apart
+    athQ[q] = parts; store.set({ athkarQ: athQ }); return parts;
+  } catch { return null; }
+}
+function athText(x) {
+  if (!x.q) return esc(x.ar);
+  const parts = athQ[x.q]; if (!parts) return `<span class="muted">${esc(T("loading"))}</span>`;
+  return (x.q.includes(":") ? "" : `<span class="ath-basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</span>`) + parts.map(p => `${esc(p.t)} <span class="ayah-no">${digitsAr(p.n)}</span>`).join(" ");
+}
+const digitsAr = n => String(n).replace(/\d/g, d => AR_DIGITS[d]);
+function renderAthkar() {
+  if (!W().athkar) return; athFresh();
+  const sug = athSuggest(), k = athCardKind || sug;
+  const list = athList(k), done = athDoneN(k), total = list.length, pct = Math.round(done / total * 100);
+  const next = list.findIndex((x, i) => athCount(k, i) < x.n), nx = list[next];
+  $("#athkar").innerHTML = `
+    <div class="ath-top">
+      <div><span class="sticker s-lilac">📿 ${esc(T("athkar"))}</span><h3>${esc(T("ath_" + k))}</h3></div>
+      <div class="ath-ring" style="--p:${pct}"><b><bdi>${done}/${total}</bdi></b></div>
+    </div>
+    <div class="ath-tabs seg" role="tablist">${ATH_KINDS.map(([v, e]) => `<button role="tab" data-act="ath-card" data-kind="${v}" aria-selected="${v === k}">${e} ${esc(T("ath_short_" + v))}${athDoneN(v) === athList(v).length ? " ✓" : ""}</button>`).join("")}</div>
+    ${nx ? `<button class="ath-peek" data-act="ath-open" data-kind="${k}" data-i="${next}" lang="ar" dir="rtl"><span>${nx.q ? esc(nx[S().lang === "fr" ? "fr" : "en"]) : esc(nx.ar)}</span><em>×${nx.n}</em></button>`
+         : `<p class="ath-complete">✓ ${esc(T("ath_all_done"))}</p>`}
+    <button class="btn primary ath-go" data-act="ath-open" data-kind="${k}" data-i="${Math.max(0, next)}">${esc(done ? (nx ? T("ath_continue") : T("ath_again")) : T("ath_start"))}${k === sug ? "" : ` · ${esc(T("ath_" + k))}`}</button>`;
+}
+function openAthkar(kind = athSuggest(), i = null) {
+  athFresh();
+  const list = athList(kind); if (i == null) { i = list.findIndex((x, j) => athCount(kind, j) < x.n); if (i < 0) i = 0; }
+  athView = { kind, i: Math.max(0, Math.min(list.length - 1, i)) };
+  const o = $("#overlay"); o.classList.remove("closing");
+  if (!$(".ath-modal", o)) o.innerHTML = `<div class="scrim" data-act="close"></div><section class="ath-modal" role="dialog" aria-modal="true" aria-label="${esc(T("athkar"))}"></section>`;
+  renderAthModal();
+  const x = list[athView.i]; if (x.q && !athQ[x.q]) athLoadQ(x.q).then(() => { if (athView) renderAthModal(); });
+  // Warm the other Quran passages in this list.
+  list.filter(y => y.q && !athQ[y.q]).forEach(y => athLoadQ(y.q));
+}
+function renderAthModal() {
+  const m = $(".ath-modal"); if (!m || !athView) return;
+  const { kind, i } = athView, list = athList(kind), x = list[i], c = athCount(kind, i), full = c >= x.n, tr = S().lang === "ar" ? "" : (x[S().lang === "fr" ? "fr" : "en"] || "");
+  m.innerHTML = `
+    <header class="ath-head">
+      <div class="seg" role="tablist">${ATH_KINDS.map(([v, e]) => `<button role="tab" data-act="ath-kind" data-kind="${v}" aria-selected="${v === kind}">${e} ${esc(T("ath_short_" + v))}</button>`).join("")}</div>
+      <button class="icon-btn" data-act="close" aria-label="${esc(T("close"))}">${ICON.x}</button>
+    </header>
+    <div class="ath-steps" aria-hidden="true">${list.map((y, j) => `<i class="${athCount(kind, j) >= y.n ? "done" : ""} ${j === i ? "cur" : ""}" data-act="ath-go" data-i="${j}"></i>`).join("")}</div>
+    <article class="ath-body ${full ? "full" : ""}">
+      <span class="mono-label"><bdi>${i + 1} / ${list.length}</bdi>${x.q ? ` · ${esc(x[S().lang === "fr" ? "fr" : "en"])}` : ""}</span>
+      <p class="ath-ar" lang="ar" dir="rtl">${athText(x)}</p>
+      ${tr && !x.q ? `<p class="ath-tr">${esc(tr)}</p>` : ""}
+    </article>
+    <footer class="ath-foot">
+      <button class="icon-btn nav" data-act="ath-prev" aria-label="${esc(T("previous"))}" ${i ? "" : "disabled"}>${CHEV}</button>
+      <button class="ath-tap ${full ? "full" : ""}" data-act="ath-tap" style="--p:${Math.round(Math.min(c, x.n) / x.n * 100)}" aria-label="${esc(T("ath_tap"))}">
+        <b><bdi>${full ? "✓" : x.n - c}</bdi></b><small>${esc(full ? T("ath_done_one") : T("ath_left", { n: x.n }))}</small>
+      </button>
+      <button class="icon-btn nav fwd" data-act="ath-next" aria-label="${esc(T("next"))}" ${i < list.length - 1 ? "" : "disabled"}>${CHEV}</button>
+    </footer>
+    <p class="ath-hint mono-label">${esc(T("ath_hint"))} · <button class="link-btn" data-act="ath-reset">${esc(T("ath_reset"))}</button></p>`;
+}
+function athTap() {
+  if (!athView) return; const { kind, i } = athView, list = athList(kind), x = list[i], key = `${kind}:${i}`;
+  if ((ath.c[key] || 0) >= x.n) { if (i < list.length - 1) { athView.i++; renderAthModal(); } return; }
+  ath.c[key] = (ath.c[key] || 0) + 1; athSave(); navigator.vibrate?.(8);
+  if (ath.c[key] >= x.n) {
+    if (athDoneN(kind) === list.length) { ath.done[kind] = true; athSave(); toast(T("ath_all_done")); }
+    renderAthModal(); flash(".ath-tap", "pop");
+    if (i < list.length - 1) setTimeout(() => { if (athView?.kind === kind && athView.i === i) { athView.i++; renderAthModal(); const y = list[athView.i]; if (y.q && !athQ[y.q]) athLoadQ(y.q).then(renderAthModal); } }, 450);
+  } else { renderAthModal(); flash(".ath-tap", "tick"); }
+  renderAthkar();
+}
 
 // ---------- dropdowns: a styled menu instead of the system one (works in Arabic too) ----------
 // The real <select> stays in the page (hidden) so values and change events work as before.
@@ -1162,13 +1426,15 @@ fancyAll(document);
 
 // ---------- boot ----------
 (async () => {
-  const r = await store.get(["mz", "pomo", "yt", "stats", "verse", "prayed", "wird", "notes"]);
+  const r = await store.get(["mz", "pomo", "yt", "stats", "verse", "prayed", "wird", "notes", "athkar", "athkarQ"]);
+  if (r.athkar?.day) ath = { c: {}, done: {}, ...r.athkar }; if (r.athkarQ) athQ = r.athkarQ;
   notes = Array.isArray(r.notes) ? r.notes : [];
   mz = normalize(r.mz);
   pomo = { ...MZ_POMO, ...(r.pomo || {}) }; yt = r.yt || {}; stats = r.stats || {}; prayed = r.prayed || {};
   wird = { ...MZ_WIRD, ...(r.wird || {}) }; verse = r.verse || null;
   applyTheme(); applyLang(); renderAll(); enter(); loadVerse();
   if (!S().setup) showOnboarding();
+  const hk = /^#athkar-(morning|evening|prayer)$/.exec(location.hash); if (hk) { history.replaceState(null, "", location.pathname); openAthkar(hk[1]); }
   // The worker's "stop athan" (notification closed, I prayed…) also silences a backup athan playing here.
   if (EXT) chrome.runtime.onMessage.addListener(msg => { if (msg?.target === "offscreen" && msg.type === "athan-stop") MZSound?.stopAthan(); });
   if (EXT) chrome.storage.onChanged.addListener((ch, area) => {
@@ -1178,6 +1444,7 @@ fancyAll(document);
     if (ch.stats) { stats = ch.stats.newValue || {}; renderPomo(); }
     if (ch.prayed) { prayed = ch.prayed.newValue || {}; renderHero(); renderWird(); }
     if (ch.notes) { notes = ch.notes.newValue || []; renderSubbar(); if (S().view === "journal" && !$("#overlay").children.length && document.activeElement?.id !== "jq") renderJournal(); }
+    if (ch.athkar && ch.athkar.newValue) { ath = { c: {}, done: {}, ...ch.athkar.newValue }; renderAthkar(); if (athView) renderAthModal(); }
     if (ch.wird) { wird = { ...MZ_WIRD, ...(ch.wird.newValue || {}) }; renderWird(); }
     if (ch.mz && ch.mz.newValue && ch.mz.newValue._w !== myWrite) {
       mz = normalize(ch.mz.newValue);

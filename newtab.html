@@ -19,6 +19,7 @@
       <input id="q" type="search" autocomplete="off">
     </form>
     <div class="top-actions">
+      <button class="icon-btn timer-btn" id="timerBtn" data-act="timer-open" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg><b id="timerBadge" hidden></b></button>
       <button class="icon-btn" id="zenBtn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button class="icon-btn" id="themeBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
       <button class="icon-btn" id="settingsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
@@ -35,7 +36,7 @@
     <section class="mixes" id="mixes" aria-label="Playlists"></section>
     <main class="canvas">
       <section class="col col-main">
-        <div class="hero" aria-label="Clock and prayer times">
+        <div class="hero" id="hero" aria-label="Clock and prayer times">
           <div class="hero-top">
             <div class="clock" id="clock">--:--</div>
             <div class="next" id="next"></div>
@@ -46,6 +47,7 @@
         <article class="card verse" id="verse" aria-live="polite"></article>
       </section>
       <section class="col col-side">
+        <article class="card athkar" id="athkar" aria-label="Athkar"></article>
         <article class="card wird" id="wird" aria-label="Daily wird"></article>
         <article class="card pomo" id="pomo" aria-label="Focus timer"></article>
         <article class="card" id="today" aria-label="Tasks and notes"></article>
@@ -58,12 +60,18 @@
   <section class="view" id="v-ideas" hidden></section>
   <section class="view" id="v-journal" hidden></section>
 </div>
+<aside class="side-drawer" id="timerDrawer" aria-hidden="true" aria-labelledby="timerTitle">
+  <header><h2 id="timerTitle">Focus</h2><button class="icon-btn" data-act="timer-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div class="side-drawer-body" id="timerDock"></div>
+</aside>
+<div class="side-scrim" id="timerScrim" data-act="timer-close" hidden></div>
 <div id="overlay"></div>
 <div id="toast" class="toast" hidden role="status"></div>
 <script src="prayer.js"></script>
 <script src="defaults.js"></script>
 <script src="quotes.js"></script>
 <script src="i18n.js"></script>
+<script src="athkar.js"></script>
 <script src="sound.js"></script>
 <script src="newtab.js"></script>
 </body>

@@ -246,3 +246,51 @@ Object.assign(MZ_I18N.ar, { test_notif: "جرّب الإشعار", test_notif_se
 Object.assign(MZ_I18N.en, { digits: "Numbers", date_show: "Date", ds_both: "Gregorian · Hijri", ds_hijri_first: "Hijri first", ds_greg: "Gregorian only", ds_hijri: "Hijri only" });
 Object.assign(MZ_I18N.fr, { digits: "Chiffres", date_show: "Date", ds_both: "Grégorien · Hégire", ds_hijri_first: "Hégire d'abord", ds_greg: "Grégorien seul", ds_hijri: "Hégire seul" });
 Object.assign(MZ_I18N.ar, { digits: "الأرقام", date_show: "التاريخ", ds_both: "ميلادي · هجري", ds_hijri_first: "الهجري أولًا", ds_greg: "ميلادي فقط", ds_hijri: "هجري فقط" });
+
+Object.assign(MZ_I18N.en, {
+  close: "Close", previous: "Previous", next: "Next", loading: "Loading…", hide: "Hide", time: "Time", alert: "Alert", min_short: "min",
+  by_prayer: "Prayer by prayer", athkar: "Athkar", w_athkar: "Athkar", athkar_remind: "Remind me of the morning and evening athkar",
+  athkar_morning_at: "Morning reminder", athkar_evening_at: "Evening reminder", after_fajr: "{n} min after Fajr", after_asr: "{n} min after Asr",
+  ath_morning: "Morning athkar", ath_evening: "Evening athkar", ath_prayer: "After the prayer", ath_short_morning: "Morning", ath_short_evening: "Evening", ath_short_prayer: "After prayer",
+  ath_all_done: "All done. May Allah accept it from you.", ath_continue: "Continue", ath_again: "Read again", ath_start: "Start",
+  ath_tap: "Count one", ath_done_one: "done", ath_left: "of {n}", ath_hint: "Tap the circle or press Space · arrows to move", ath_reset: "Start over",
+  site_icons: "Site icons", icons_web: "Real icons (from the web)", icons_letters: "Letters only (fully offline)",
+  edit_layout: "Edit layout", layout_hint: "Drag cards, or use the arrows. ⇄ moves a card to the other column.",
+  side_start: "Side column first", side_end: "Side column last", sw_narrow: "Narrow", sw_normal: "Normal", sw_wide: "Wide",
+  move_up: "Move up", move_down: "Move down", move_col: "Move to the other column",
+  card_hero: "Clock & prayers", card_verse: "Verse of the day", card_athkar: "Athkar", card_wird: "Daily wird", card_pomo: "Focus timer", card_today: "Tasks & notes", card_yt: "YouTube",
+});
+Object.assign(MZ_I18N.fr, {
+  close: "Fermer", previous: "Précédent", next: "Suivant", loading: "Chargement…", hide: "Masquer", time: "Heure", alert: "Alerte", min_short: "min",
+  by_prayer: "Prière par prière", athkar: "Adhkar", w_athkar: "Adhkar", athkar_remind: "Me rappeler les adhkar du matin et du soir",
+  athkar_morning_at: "Rappel du matin", athkar_evening_at: "Rappel du soir", after_fajr: "{n} min après Fajr", after_asr: "{n} min après Asr",
+  ath_morning: "Adhkar du matin", ath_evening: "Adhkar du soir", ath_prayer: "Après la prière", ath_short_morning: "Matin", ath_short_evening: "Soir", ath_short_prayer: "Après la prière",
+  ath_all_done: "Terminé. Qu'Allah l'accepte de vous.", ath_continue: "Continuer", ath_again: "Relire", ath_start: "Commencer",
+  ath_tap: "Compter un", ath_done_one: "fait", ath_left: "sur {n}", ath_hint: "Touchez le cercle ou appuyez sur Espace · flèches pour avancer", ath_reset: "Recommencer",
+  site_icons: "Icônes des sites", icons_web: "Vraies icônes (depuis le web)", icons_letters: "Lettres seulement (hors ligne)",
+  edit_layout: "Modifier la disposition", layout_hint: "Glissez les cartes ou utilisez les flèches. ⇄ change de colonne.",
+  side_start: "Colonne latérale d'abord", side_end: "Colonne latérale à la fin", sw_narrow: "Étroite", sw_normal: "Normale", sw_wide: "Large",
+  move_up: "Monter", move_down: "Descendre", move_col: "Changer de colonne",
+  card_hero: "Horloge et prières", card_verse: "Verset du jour", card_athkar: "Adhkar", card_wird: "Wird quotidien", card_pomo: "Minuteur", card_today: "Tâches et notes", card_yt: "YouTube",
+});
+Object.assign(MZ_I18N.ar, {
+  close: "إغلاق", previous: "السابق", next: "التالي", loading: "جارٍ التحميل…", hide: "إخفاء", time: "الوقت", alert: "تنبيه", min_short: "د",
+  by_prayer: "لكل صلاة", athkar: "الأذكار", w_athkar: "الأذكار", athkar_remind: "ذكّرني بأذكار الصباح والمساء",
+  athkar_morning_at: "تذكير الصباح", athkar_evening_at: "تذكير المساء", after_fajr: "بعد الفجر بـ {n} د", after_asr: "بعد العصر بـ {n} د",
+  ath_morning: "أذكار الصباح", ath_evening: "أذكار المساء", ath_prayer: "أذكار بعد الصلاة", ath_short_morning: "الصباح", ath_short_evening: "المساء", ath_short_prayer: "بعد الصلاة",
+  ath_all_done: "تمّت. تقبّل الله منك.", ath_continue: "أكمل", ath_again: "اقرأ مجددًا", ath_start: "ابدأ",
+  ath_tap: "عُدّ واحدة", ath_done_one: "تم", ath_left: "من {n}", ath_hint: "اضغط الدائرة أو زر المسافة · الأسهم للتنقل", ath_reset: "ابدأ من جديد",
+  site_icons: "أيقونات المواقع", icons_web: "أيقونات حقيقية (من الإنترنت)", icons_letters: "حروف فقط (دون إنترنت)",
+  edit_layout: "تعديل الترتيب", layout_hint: "اسحب البطاقات أو استخدم الأسهم. ⇄ تنقل البطاقة للعمود الآخر.",
+  side_start: "العمود الجانبي أولًا", side_end: "العمود الجانبي أخيرًا", sw_narrow: "ضيّق", sw_normal: "عادي", sw_wide: "عريض",
+  move_up: "للأعلى", move_down: "للأسفل", move_col: "انقل للعمود الآخر",
+  card_hero: "الساعة والصلوات", card_verse: "آية اليوم", card_athkar: "الأذكار", card_wird: "الورد اليومي", card_pomo: "مؤقت التركيز", card_today: "المهام والملاحظات", card_yt: "يوتيوب",
+});
+
+Object.assign(MZ_I18N.en, { timer_place: "Focus timer", timer_drawer: "Side panel (button at the top)", timer_page: "On the page" });
+Object.assign(MZ_I18N.fr, { timer_place: "Minuteur", timer_drawer: "Panneau latéral (bouton en haut)", timer_page: "Sur la page" });
+Object.assign(MZ_I18N.ar, { timer_place: "مؤقت التركيز", timer_drawer: "لوحة جانبية (زر في الأعلى)", timer_page: "في الصفحة" });
+
+Object.assign(MZ_I18N.en, { timer_side: "Timer opens on the", side_right: "Right", side_left: "Left" });
+Object.assign(MZ_I18N.fr, { timer_side: "Le minuteur s'ouvre à", side_right: "Droite", side_left: "Gauche" });
+Object.assign(MZ_I18N.ar, { timer_side: "يفتح المؤقت من", side_right: "اليمين", side_left: "اليسار" });

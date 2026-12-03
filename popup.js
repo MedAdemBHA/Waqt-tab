@@ -1,3 +1,4 @@
+try { if (globalThis.browser?.runtime?.id) globalThis.chrome = globalThis.browser; } catch {} // Firefox: promise-based API
 "use strict";
 /* Toolbar popup: saves the current site's link, title, time, a note and (optionally) a screenshot to the journal. */
 const $ = s => document.querySelector(s);
@@ -31,7 +32,7 @@ function renderSpaces() {
   const web = tab && /^https?:/i.test(tab.url || "");
   $("#pageTitle").textContent = tab?.title || "";
   $("#pageUrl").textContent = web ? tab.url : "";
-  $("#fav").src = web ? `${chrome.runtime.getURL("/_favicon/")}?pageUrl=${encodeURIComponent(tab.url)}&size=32` : "icons/icon32.png";
+  $("#fav").src = !web ? "icons/icon32.png" : /Firefox\//.test(navigator.userAgent) ? (tab.favIconUrl || "icons/icon32.png") : `${chrome.runtime.getURL("/_favicon/")}?pageUrl=${encodeURIComponent(tab.url)}&size=32`;
   $("#text").focus();
   try {
     if (!web) throw new Error();
