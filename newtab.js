@@ -374,10 +374,15 @@ async function loadVerse(n) {
 let versePick = false;
 function versePicker(v, isDay) {
   const ar = S().lang === "ar", s = v.surahNum || 1, max = MZ_SURAHS[s - 1][2];
+  const QUICK = [18, 36, 55, 56, 67, 1];
   return `<form class="verse-pick" data-form="verse-go">
-    <label class="field">${esc(T("vp_surah"))}<select id="vpS">${MZ_SURAHS.map(([a, e, c], i) => `<option value="${i + 1}" ${i + 1 === s ? "selected" : ""}>${digits(i + 1)} · ${esc(ar ? a : `${e} · ${a}`)}</option>`).join("")}</select></label>
-    <label class="field vp-ayah"><span>${esc(T("vp_ayah"))} <small id="vpMax">/ ${digits(max)}</small></span><input id="vpA" type="number" min="1" max="${max}" value="${v.ayah || 1}" inputmode="numeric"></label>
-    <div class="vp-actions"><button class="btn primary small">${esc(T("vp_go"))}</button>${isDay ? "" : `<button type="button" class="btn small" data-act="verse-today">${esc(T("vp_today"))}</button>`}</div>
+    <div class="vp-row">
+      <label class="vp-box vp-s"><span class="vp-lbl">${esc(T("vp_surah"))}</span><select id="vpS">${MZ_SURAHS.map(([a, e], i) => `<option value="${i + 1}" ${i + 1 === s ? "selected" : ""}>${digits(i + 1)}. ${esc(ar ? a : `${e} · ${a}`)}</option>`).join("")}</select></label>
+      <div class="vp-box vp-a"><span class="vp-lbl">${esc(T("vp_ayah"))} <small id="vpMax">/ ${digits(max)}</small></span>
+        <div class="vp-step"><button type="button" data-act="vp-step" data-d="-1" aria-label="−">−</button><input id="vpA" type="number" min="1" max="${max}" value="${v.ayah || 1}" inputmode="numeric" aria-label="${esc(T("vp_ayah"))}"><button type="button" data-act="vp-step" data-d="1" aria-label="+">+</button></div></div>
+      <button class="btn primary vp-go">${esc(T("vp_go"))}</button>
+    </div>
+    <div class="vp-quick">${QUICK.map(n => `<button type="button" class="vp-chip" data-act="vp-quick" data-s="${n}" aria-pressed="${n === s}">${esc(ar ? MZ_SURAHS[n - 1][0] : MZ_SURAHS[n - 1][1])}</button>`).join("")}${isDay ? "" : `<button type="button" class="vp-chip vp-today" data-act="verse-today">↺ ${esc(T("vp_today"))}</button>`}</div>
   </form>`;
 }
 function renderPlayer() { // the verse as a mushaf page: surah band, details, where it sits in the Quran
@@ -386,7 +391,7 @@ function renderPlayer() { // the verse as a mushaf page: surah band, details, wh
   const fact = (label, val, of, pct) => `<div class="fact"><span>${esc(label)}</span><b>${n(val)}<small> / ${n(of)}</small></b><i style="--p:${Math.max(3, Math.min(100, pct))}%"></i></div>`;
   const el = $("#verse"); el.className = `card verse mushaf${reciting ? " reciting" : ""}`;
   el.innerHTML = `
-    <header class="surah-band"><button type="button" class="band-btn" data-act="verse-pick" aria-expanded="${versePick}" title="${esc(T("vp_pick"))}"><h2 lang="ar" dir="rtl">${esc(v.surahAr)}</h2><span class="band-caret" aria-hidden="true">▾</span></button></header>
+    <header class="surah-band"><button type="button" class="band-btn" data-act="verse-pick" aria-expanded="${versePick}" title="${esc(T("vp_pick"))}"><h2 lang="ar" dir="rtl">${esc(v.surahAr)}</h2><span class="band-caret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></button></header>
     ${versePick ? versePicker(v, isDay) : ""}
     <div class="mushaf-meta">
       <span class="sticker ${isDay ? "s-lilac" : "s-mint"}">${esc(isDay ? T("verse_day") : T("reading"))}</span>
@@ -397,7 +402,7 @@ function renderPlayer() { // the verse as a mushaf page: surah band, details, wh
         <a class="icon-btn small" href="https://quran.com/${v.surahNum}/${v.ayah}" target="_blank" rel="noopener" aria-label="${esc(T("read"))}" title="${esc(T("read"))}">${ICON.open}</a>
       </span>
     </div>
-    <p class="ar" lang="ar" dir="rtl">${esc(v.ar)} <span class="ayah-no">${arNum(v.ayah)}</span></p>
+    <p class="ar${v.ar.length > 520 ? " xlong" : v.ar.length > 260 ? " long" : ""}" lang="ar" dir="rtl">${esc(v.ar)} <span class="ayah-no">${arNum(v.ayah)}</span></p>
     ${v.tr ? `<p class="tr" dir="auto" lang="${esc(v.ed.split(".")[0])}">${esc(v.tr)}</p>` : ""}
     <div class="facts">
       ${fact(T("juz", { n: "" }).trim(), v.juz || 1, 30, ((v.juz || 1) / 30) * 100)}
@@ -1660,6 +1665,8 @@ const A = {
   "ayah-next": async () => { const was = player.audio && !player.audio.paused; stopAudio(); await loadVerse(player.n + 1); if (was) playAyah(); },
   "ayah-loop": el => { player.loop = el.checked; },
   "verse-pick": () => { versePick = !versePick; if (player.data) renderPlayer(); if (versePick) setTimeout(() => $("#vpS")?.focus(), 30); },
+  "vp-step": el => { const i = $("#vpA"); if (!i) return; i.value = Math.max(1, Math.min(Number(i.max) || 1, (Number(i.value) || 1) + Number(el.dataset.d))); },
+  "vp-quick": el => { versePick = false; stopAudio(); loadVerse(mzAyahN(Number(el.dataset.s), 1)); },
   "verse-today": async () => { versePick = false; stopAudio(); await loadVerse(dayAyah()); },
   "verse-copy": async () => { const v = player.data; if (!v) return; try { await navigator.clipboard.writeText(`${v.ar}\n\n${v.tr}\n— ${v.surahEn} ${v.surahNum}:${v.ayah}`); toast(T("verse_copied")); } catch { toast(T("copy_failed")); } },
   "reminder-next": () => { reminderShift++; renderReminder(); },
