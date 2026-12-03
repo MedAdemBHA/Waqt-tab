@@ -1620,11 +1620,9 @@ body.zen .slot > .hero { overflow: hidden; }
   body.zen .verse .ar { font-size: clamp(24px, 3.4vh, 34px); }
 }
 /* focus view: shortcuts and app bundles share one row, and the prayer cells sit flat on short screens */
-body.zen #v-today { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: center; gap: 12px; }
-body.zen #v-today[hidden] { display: none; }
-body.zen #v-today > .links-row, body.zen #v-today > .mixes { margin: 0; min-width: 0; }
-body.zen #v-today > .links-row[hidden] + .mixes, body.zen #v-today > .links-row:empty + .mixes { grid-column: 1 / -1; }
-body.zen #v-today > .canvas { grid-column: 1 / -1; align-self: stretch; }
+.topline { display: contents; }
+body.zen .topline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+body.zen .topline > .links-row, body.zen .topline > .mixes { margin: 0; min-width: 0; }
 body.zen .shelf-head { display: none; }
 @media (max-height: 980px) {
   body.zen .pcell { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 10px; }
