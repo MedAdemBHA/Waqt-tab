@@ -773,6 +773,36 @@ function updateFaces(left, total) {
     $$("#sandStream .grain").forEach(g => g.style.setProperty("--fall", `${(base - h - 152).toFixed(0)}px`));
   }
 }
+// Full-screen pop-up panels: "look" (scene, clock style, time of day) and "snd" (focus sound).
+let fsPop = null;
+const sndParts = v => { const t = T("snd_" + v), i = t.indexOf(" "); return i > 0 ? [t.slice(0, i), t.slice(i + 1)] : ["", t]; };
+function soundPanel() {
+  const cur = S().sound.ambient || "off";
+  const tile = v => { const [ic, name] = sndParts(v); return `<button class="snd-tile" data-act="fs-amb" data-v="${v}" aria-pressed="${cur === v}"><span class="ic">${ic}</span><span>${esc(name)}</span></button>`; };
+  return `<div class="fs-pop fs-pop-snd" role="dialog" aria-label="${esc(T("focus_sound"))}">
+    <h4>${esc(T("snd_nature"))}</h4><div class="snd-grid">${["off", "rain", "waves", "brown"].map(tile).join("")}</div>
+    <h4>${esc(T("snd_music"))}</h4><div class="snd-grid">${["lofi", "piano", "pads", "oud", "train"].map(tile).join("")}</div>
+    <p class="fs-pop-note">${esc(T("snd_note"))}</p></div>`;
+}
+function lookPanel(th, face) {
+  const views = ["auto", ...JR_VIEWS], jv = JR_VIEWS.includes(S().jrView) ? S().jrView : "auto";
+  return `<div class="fs-pop fs-pop-look" role="dialog" aria-label="${esc(T("look"))}">
+    <h4>${esc(T("fs_theme"))}</h4>
+    <div class="look-grid">${FS_THEMES.map(t => `<button class="look-th" data-act="fs-theme" data-t="${t}" aria-pressed="${t === th}">${t === "photo" ? `<span class="look-ph" ${fsPhoto ? `style="background-image:url(&quot;${fsPhoto}&quot;)"` : ""}>${fsPhoto ? "" : SVG_IMG}</span>` : `<canvas class="look-cv" data-look="${t}"></canvas>`}<span>${esc(T("fst_" + t))}</span></button>`).join("")}</div>
+    ${th === "photo" ? `<button class="fs-pill look-photo" data-act="fs-photo">${SVG_IMG}<span>${esc(T("photo_change"))}</span></button>` : ""}
+    ${th === "journey" ? `<h4>${esc(T("jr_title"))}</h4><div class="look-seg">${views.map(v => `<button data-act="jr-view-set" data-v="${v}" aria-pressed="${v === jv}">${esc(T("jr_" + v))}</button>`).join("")}</div>` : ""}
+    <h4>${esc(T("face"))}</h4><div class="look-seg look-faces">${FS_FACES.map(f => `<button data-act="fs-face-set" data-f="${f}" aria-pressed="${f === face}">${FACE_ICON[f]}<span>${esc(T("face_" + f))}</span></button>`).join("")}</div>
+  </div>`;
+}
+// Paint the little scene previews in the look panel (once each time it opens).
+function paintLook() {
+  if (!window.Riso) return;
+  requestAnimationFrame(() => $$("#fsTimer canvas.look-cv").forEach(cv => { try { Riso.paintOnce(cv, cv.dataset.look, journeyView(), false, 900, 12); } catch {} }));
+}
+document.addEventListener("pointerdown", e => {
+  if (!fsPop || e.target.closest?.(".fs-pop, [data-act='fs-pop']")) return;
+  fsPop = null; renderFs();
+});
 function renderFs() {
   const el = $("#fsTimer"); if (!el) return;
   const running = pomo.status === "running", paused = pomo.status === "paused", today = stats[mzDayKey()] || { focusMin: 0, sessions: 0 };
@@ -791,10 +821,10 @@ function renderFs() {
     <header class="fs-top">
       <div class="fs-now"><b id="fsClock"></b><span id="fsNext"></span></div>
       <div class="fs-modes" role="group" aria-label="${esc(T("timer_mode"))}">${[["focus", T("focus")], ["short", T("brk")], ["long", T("long")]].map(([m, l]) => `<button data-act="pomo-mode" data-mode="${m}" aria-pressed="${pomo.mode === m}">${esc(l)}</button>`).join("")}</div>
-      <div class="fs-tools"><div class="fs-themes" role="group" aria-label="${esc(T("fs_theme"))}">${FS_THEMES.map(t => `<button class="fst fst-${t}" data-act="fs-theme" data-t="${t}" aria-pressed="${t === th}" title="${esc(T("fst_" + t))}" aria-label="${esc(T("fst_" + t))}">${t === "photo" ? SVG_IMG : ""}</button>`).join("")}${th === "photo" ? `<button class="fst fst-edit" data-act="fs-photo" title="${esc(T("photo_change"))}" aria-label="${esc(T("photo_change"))}">${SVG_IMG}</button>` : ""}</div>
-        ${th === "journey" ? `<button class="fs-view" data-act="jr-view" title="${esc(T("jr_hint"))}">${esc(JR_VIEWS.includes(S().jrView) ? T("jr_" + S().jrView) : `${T("jr_auto")} · ${T("jr_" + journeyView())}`)}</button>` : ""}
-        <button class="fs-face" data-act="fs-face" title="${esc(T("face"))}" aria-label="${esc(T("face"))}: ${esc(T("face_" + face))}">${FACE_ICON[face]}<span>${esc(T("face_" + face))}</span></button>
+      <div class="fs-tools">
+        <button class="fs-pill fs-lookbtn" data-act="fs-pop" data-p="look" aria-expanded="${fsPop === "look"}" title="${esc(T("look"))}"><span class="sw fst-${th}"></span><span>${esc(T("fst_" + th))}</span>${FACE_ICON[face]}</button>
         <button class="fs-close" data-act="fs-close" aria-label="${esc(T("close"))}" title="${esc(T("close"))} (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      ${fsPop === "look" ? lookPanel(th, face) : ""}
     </header>
     <div class="fs-stage">
       ${face === "flip" ? flipFace(label, paused, every, filled) : face === "sand" ? sandFace(label, paused, every, filled) : `<div class="fs-ring"><svg viewBox="0 0 320 320" aria-hidden="true"><g class="ticks">${ticks}</g><circle class="t" cx="160" cy="160" r="${FS_R}"/><circle class="b" id="fsBar" cx="160" cy="160" r="${FS_R}" style="stroke-dasharray:${FS_C}"/><g id="fsSec"><circle class="sec" cx="${160 + FS_R}" cy="160" r="7"/></g></svg>
@@ -808,9 +838,10 @@ function renderFs() {
       <div class="fs-meta">${fsCycles(every, filled)}<span class="fs-det">${esc(pomoDetails())}</span></div>
     </div>
     <footer class="fs-bottom">
-      <div class="fs-lvl">${mascot(lv)}<div><b>${esc(T("lvl_" + lv))}</b><span><span id="fsFocus">🍅 ${esc(hm(todayFocus()))}</span> · ${esc(T("fs_sessions", { n: digits(today.sessions || 0) }))}</span></div></div>
-      <div class="fs-sound"><select class="mini-select fs-amb-pick" data-amb-pick="1" aria-label="${esc(T("focus_sound"))}">${AMB_KINDS.map(v => `<option value="${v}" ${S().sound.ambient === v ? "selected" : ""}>${esc(T("snd_" + v))}</option>`).join("")}</select>${soundRow("fsVol")}</div>
+      <div class="fs-lvl">${mascot(lv)}<div><b>${esc(T("lvl_" + lv))}</b><span><span id="fsFocus">🍅 ${esc(hm(todayFocus()))}</span> · ${esc(T("fs_sessions", { n: digits(today.sessions || 0) }))}</span>${LVL[lv + 1] ? `<i class="fs-lvlbar" style="--p:${Math.round((todayFocus() - LVL[lv].at) / (LVL[lv + 1].at - LVL[lv].at) * 100)}%" title="${esc(T("lvl_next", { t: hm(LVL[lv + 1].at - todayFocus()) }))}"></i>` : ""}</div></div>
+      <div class="fs-sound">${fsPop === "snd" ? soundPanel() : ""}<button class="fs-pill fs-sndbtn ${running && pomo.mode === "focus" && (S().sound.ambient || "off") !== "off" ? "on" : ""}" data-act="fs-pop" data-p="snd" aria-expanded="${fsPop === "snd"}" title="${esc(T("focus_sound"))}"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span>${esc(T("snd_" + (S().sound.ambient || "off")))}</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>${soundRow("fsVol")}</div>
     </footer>`);
+  if (fsPop === "look") paintLook();
   updateFs();
 }
 function updateFs() {
@@ -1569,6 +1600,10 @@ const A = {
   },
   "athan-stop": () => { MZSound?.stopAthan(); if (EXT) send({ type: "athan-stop" }); },
   "pomo-start": () => send({ type: "pomo-start", task: $("#pomoTask")?.value || "" }),
+  "fs-pop": el => { fsPop = fsPop === el.dataset.p ? null : el.dataset.p; renderFs(); },
+  "fs-face-set": el => { S().fsFace = el.dataset.f; save(); renderFs(); },
+  "jr-view-set": el => { S().jrView = el.dataset.v; save(); renderFs(); renderPomo(); },
+  "fs-amb": el => { const v = el.dataset.v; S().sound.ambient = v; save(); if (EXT) send({ type: "settings-changed" }); else globalThis.MZSound?.ambient(pomo.status === "running" && pomo.mode === "focus" ? v : "off", S().sound.volume); fsPop = null; renderPomo(); renderFs(); },
   "fs-face": () => { const i = FS_FACES.indexOf(fsFace()); S().fsFace = FS_FACES[(i + 1) % FS_FACES.length]; save(); renderFs(); },
   "fs-theme": el => { if (el.dataset.t === "photo" && !fsPhoto) { loadPhoto(); setTimeout(() => { if (!fsPhoto) pickPhoto(); else { S().fsTheme = "photo"; save(); renderFs(); renderPomo(); } }, 80); return; } S().fsTheme = el.dataset.t; save(); renderFs(); renderPomo(); },
   "fs-photo": () => pickPhoto(),
@@ -1635,6 +1670,7 @@ document.addEventListener("keydown", e => {
     if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) { e.preventDefault(); return A["ath-next"](); }
     if (e.key === (rtl ? "ArrowRight" : "ArrowLeft")) { e.preventDefault(); return A["ath-prev"](); }
   }
+  if (e.key === "Escape" && $("#fsTimer") && fsPop) { fsPop = null; renderFs(); return; }
   if (e.key === "Escape" && $("#fsTimer")) { fsTimer(false); return; }
   if ($("#fsTimer") && (e.key === " " || e.key === "Enter") && !/^(BUTTON|INPUT)$/.test(document.activeElement?.tagName || "")) { e.preventDefault(); A[pomo.status === "running" ? "pomo-pause" : "pomo-start"](); return; }
   if (e.key === "Escape" && $("#timerDrawer").classList.contains("open")) { timerDrawer(false); return; }

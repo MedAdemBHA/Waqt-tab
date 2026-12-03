@@ -368,3 +368,7 @@ Object.assign(MZ_I18N.ar, { face: "شكل الساعة", face_ring: "دائرة"
 Object.assign(MZ_I18N.en, { snd_lofi: "🎧 Lo-fi study", snd_piano: "🎹 Soft piano", snd_pads: "🌅 Calm ambient", snd_oud: "🪕 Oud & strings", snd_train: "🚆 Night train" });
 Object.assign(MZ_I18N.fr, { snd_lofi: "🎧 Lo-fi étude", snd_piano: "🎹 Piano doux", snd_pads: "🌅 Ambiance calme", snd_oud: "🪕 Oud et cordes", snd_train: "🚆 Train de nuit" });
 Object.assign(MZ_I18N.ar, { snd_lofi: "🎧 لوفاي للمذاكرة", snd_piano: "🎹 بيانو هادئ", snd_pads: "🌅 أجواء هادئة", snd_oud: "🪕 عود ووتريات", snd_train: "🚆 قطار الليل" });
+
+Object.assign(MZ_I18N.en, { look: "Look", jr_title: "Time of day", snd_nature: "Nature", snd_music: "Music", snd_note: "Plays during focus, and goes quiet for the athan and Quran." });
+Object.assign(MZ_I18N.fr, { look: "Apparence", jr_title: "Moment de la journée", snd_nature: "Nature", snd_music: "Musique", snd_note: "Joue pendant la concentration, et se tait pour l'adhan et le Coran." });
+Object.assign(MZ_I18N.ar, { look: "المظهر", jr_title: "وقت اليوم", snd_nature: "طبيعة", snd_music: "موسيقى", snd_note: "يعمل أثناء التركيز، ويصمت عند الأذان والقرآن." });
