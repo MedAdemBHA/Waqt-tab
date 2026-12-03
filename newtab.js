@@ -1710,14 +1710,16 @@ function renderJournal() {
         </div>
         <div class="cal-grid">${[1, 2, 3, 4, 5, 6, 0].map(d => `<span class="cal-dow">${esc(dayName(d))}</span>`).join("")}${cells}</div>
         <button class="btn small" data-act="cal-today">${esc(T("today_btn"))}</button>
-        <p class="cal-hint muted">${esc(T("j_cal_hint"))}</p>
       </aside>
       <section class="jday">
         <header class="jday-head">
-          ${q ? `<h3>${esc(T("results", { n: all.length }))}</h3><button class="btn small ghost" data-act="j-clear">${esc(T("j_clear"))}</button>` : `<h3>${esc(selDate.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }))}</h3>${selDay === today ? `<span class="sticker s-mint">${esc(T("view_today"))}</span>` : ""}`}
+          ${q ? `<h3>${esc(T("results", { n: all.length }))}</h3><button class="btn small ghost" data-act="j-clear">${esc(T("j_clear"))}</button>` : `<div class="jdh-date"><span class="jdh-wd">${esc(selDate.toLocaleDateString(locale(), { weekday: "long" }))}${selDay === today ? ` · <b>${esc(T("view_today"))}</b>` : ""}</span>
+            <h3>${esc(selDate.toLocaleDateString(locale(), { day: "numeric", month: "long", year: selDate.getFullYear() === new Date().getFullYear() ? undefined : "numeric" }))}</h3>
+            <span class="jdh-hijri">${esc(hijri(selDate))}${all.length ? ` · ${esc(T("j_count", { n: digits(all.length) }))}` : ""}</span></div>
+          <div class="jdh-nav"><button class="icon-btn small nav" data-act="day-step" data-d="-1" aria-label="${esc(T("j_prev_day"))}" title="${esc(T("j_prev_day"))}">${ICON.chev}</button>${selDay !== today ? `<button class="btn small" data-act="cal-today">${esc(T("today_btn"))}</button>` : ""}<button class="icon-btn small nav fwd" data-act="day-step" data-d="1" aria-label="${esc(T("j_next_day"))}" title="${esc(T("j_next_day"))}">${ICON.chev}</button></div>`}
         </header>
         ${q ? "" : `
-        <form class="jcompose" data-form="jnote">
+        <form class="jcompose k-${jKind}" data-form="jnote">
           ${kindPicker(jKind, "j-kind")}
           <textarea id="jnoteInput" dir="auto" rows="2" maxlength="4000" placeholder="${esc(T("j_ph_" + jKind))}" aria-label="${esc(T("j_ph_" + jKind))}"></textarea>
           <div class="jc-foot">
@@ -2168,6 +2170,7 @@ const A = {
   "mix-play": el => playMix(el.dataset.id), "mix-edit": el => openMix(el.dataset.id), "mix-new": openMixPicker,
   "mix-tpl": el => { const t = MZ_MIX_TEMPLATES[Number(el.dataset.i)]; openMix("", t ? { ...t, links: t.links.map(l => ({ ...l })) } : null); },
   "mix-del": el => { const m = SP().mixes.find(x => x.id === el.dataset.id); if (!m || !confirm(T("delete_mix_q", { name: m.name }))) return; SP().mixes = SP().mixes.filter(x => x.id !== m.id); save(); closeOverlay(); renderMixes(); },
+  "day-step": el => { selDay = addDays(selDay, Number(el.dataset.d)); const [y, m] = selDay.split("-").map(Number); calMonth = new Date(y, m - 1, 1); noteQ = ""; renderJournal(); },
   "cal-day": el => { selDay = el.dataset.day; noteQ = ""; renderJournal(); },
   "cal-prev": () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderJournal(); },
   "cal-next": () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderJournal(); },

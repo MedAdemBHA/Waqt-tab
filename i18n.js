@@ -469,3 +469,7 @@ Object.assign(MZ_I18N.ar, { sk_cards: "البطاقات", sk_sketch: "رسم", s
 Object.assign(MZ_I18N.en, { st_general: "General", st_home: "Home page", st_prayer: "Prayer & athan", st_quran: "Quran", st_focus: "Focus timer", st_body: "Water & stretch", st_verse: "Daily verse", st_look: "Look & time", st_body_note: "Reminders ring with a sound and a notification, and stay quiet from 23:00 to 07:00." });
 Object.assign(MZ_I18N.fr, { st_general: "Général", st_home: "Page d'accueil", st_prayer: "Prière et adhan", st_quran: "Coran", st_focus: "Minuteur focus", st_body: "Eau et étirements", st_verse: "Verset du jour", st_look: "Apparence et heure", st_body_note: "Les rappels sonnent avec une notification, et restent silencieux de 23h à 7h." });
 Object.assign(MZ_I18N.ar, { st_general: "عام", st_home: "الصفحة الرئيسية", st_prayer: "الصلاة والأذان", st_quran: "القرآن", st_focus: "مؤقت التركيز", st_body: "الماء والتمدد", st_verse: "آية اليوم", st_look: "المظهر والوقت", st_body_note: "التذكيرات تأتي بصوت وإشعار، وتصمت من ١١ ليلاً إلى ٧ صباحاً." });
+
+Object.assign(MZ_I18N.en, { j_count: "{n} entries", j_prev_day: "Previous day", j_next_day: "Next day" });
+Object.assign(MZ_I18N.fr, { j_count: "{n} entrées", j_prev_day: "Jour précédent", j_next_day: "Jour suivant" });
+Object.assign(MZ_I18N.ar, { j_count: "{n} تدوينات", j_prev_day: "اليوم السابق", j_next_day: "اليوم التالي" });
