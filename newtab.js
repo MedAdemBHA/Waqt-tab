@@ -305,6 +305,19 @@ function renderView() {
 }
 
 // ---------- hero: clock + prayers ----------
+// Each prayer gets its own small sky: dawn, high sun, golden afternoon, sunset, night.
+const PSKY = (() => {
+  const hill = c => `<svg class="phill" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20V10q18-7 36-2t36-2q14-3 28 1v13z" fill="${c}"/></svg>`;
+  const body = b => `<svg class="pbody" viewBox="0 0 40 40" aria-hidden="true">${b}</svg>`;
+  const sun = (c, glow) => `<circle cx="20" cy="20" r="17" fill="${glow}" opacity=".45"/><circle cx="20" cy="20" r="9.5" fill="${c}"/>`;
+  return {
+    fajr: body(sun("#ffd9a8", "#ffb9a0")) + hill("rgba(28,20,58,.6)"),
+    dhuhr: body(`<g stroke="#ffcf2e" stroke-width="2.4" stroke-linecap="round"><path d="M20 2v4M20 34v4M2 20h4M34 20h4M7.5 7.5l2.8 2.8M29.7 29.7l2.8 2.8M32.5 7.5l-2.8 2.8M10.3 29.7l-2.8 2.8"/></g><circle cx="20" cy="20" r="8.5" fill="#ffd23f"/>`) + hill("rgba(255,255,255,.6)"),
+    asr: body(sun("#fff1b8", "#fff3c4")) + hill("rgba(120,52,10,.3)"),
+    maghrib: body(sun("#ffcf6b", "#ffb067")) + hill("rgba(58,16,58,.65)"),
+    isha: body(`<mask id="pmoon"><rect width="40" height="40" fill="#fff"/><circle cx="26" cy="14" r="9.5" fill="#000"/></mask><circle cx="20" cy="20" r="10" fill="#f4ecd0" mask="url(#pmoon)"/>`) + hill("rgba(0,0,0,.35)"),
+  };
+})();
 const isPrayed = k => !!prayed[mzDayKey()]?.[k];
 function currentPrayer(now, t) { let cur = null; for (const [k] of P.PRAYERS) if (t[k] <= now) cur = { key: k, at: t[k] }; return cur; }
 function renderHero() {
@@ -324,10 +337,10 @@ function renderHero() {
   $("#prayers").innerHTML = P.PRAYERS.map(([k, en, ar]) => {
     const started = t[k] <= now, done = isPrayed(k), isNext = k === np.key && !np.tomorrow;
     const cls = `pcell ${started && !done ? "past" : ""} ${done ? "prayed" : ""} ${isNext ? "is-next" : ""}`;
-    const inner = `<span class="dot" data-color="${TINT[k]}">${done ? "✓" : ""}</span><span class="pname"><b>${S().lang === "ar" ? ar : en}</b><span class="arabic">${S().lang === "ar" ? "" : ar}</span></span><span class="ptime"><bdi>${fmt(t[k])}</bdi><small>${ampm(t[k])}</small></span>`;
+    const inner = `${PSKY[k] || ""}<span class="dot" data-color="${TINT[k]}">${done ? "✓" : ""}</span><span class="pname"><b>${S().lang === "ar" ? ar : en}</b><span class="arabic">${S().lang === "ar" ? "" : ar}</span></span><span class="ptime"><bdi>${fmt(t[k])}</bdi><small>${ampm(t[k])}</small></span>`;
     return started
       ? `<button class="${cls}" data-act="pray" data-key="${k}" data-k="${k}" aria-pressed="${done}" title="${esc(done ? T("prayed_undo") : T("mark_prayed"))}">${inner}</button>`
-      : `<div class="${cls}">${inner}</div>`;
+      : `<div class="${cls}" data-k="${k}">${inner}</div>`;
   }).join("");
   const count = P.PRAYERS.filter(([k]) => isPrayed(k)).length;
   $("#heroFoot").innerHTML = `<button class="chip-btn" data-act="settings" title="${esc(T("change_location"))}">📍 ${esc(S().city || T("set_location"))}</button>

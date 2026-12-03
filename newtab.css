@@ -1813,3 +1813,57 @@ body.zen .verse .ar.xlong { font-size: clamp(22px, 2.8vh, 30px); }
 body.zen .spaces > * { height: 30px; }
 body.zen .spaces .space-pill.add { width: 30px; }
 body.zen .topline .link-dock :is(.link-tile > a, .add-tile) { height: 30px; border-radius: 9px; }
+
+/* prayer cells: each one is its own little sky */
+.pstrip .pcell { --sky: #2b2f6b; --pfg: #fff; position: relative; isolation: isolate; overflow: hidden; justify-content: space-between; gap: 10px; min-height: 86px; padding: 10px 12px; border: 2px solid #17171c; border-radius: 16px; background: var(--sky); color: var(--pfg); opacity: 1; box-shadow: 0 3px 0 #17171c; transition: transform .15s var(--ease), box-shadow .15s var(--ease), filter .2s; }
+.pstrip .pcell[data-k="fajr"] { --sky: linear-gradient(180deg, #262a63 0%, #5d4891 55%, #e9939d 100%); }
+.pstrip .pcell[data-k="dhuhr"] { --sky: linear-gradient(180deg, #3fb6f5 0%, #8fd8ff 65%, #dff4ff 100%); --pfg: #0e2233; }
+.pstrip .pcell[data-k="asr"] { --sky: linear-gradient(180deg, #ffcf70 0%, #ffad5e 60%, #f58a55 100%); --pfg: #2a160b; }
+.pstrip .pcell[data-k="maghrib"] { --sky: linear-gradient(180deg, #43296a 0%, #b8417a 52%, #ff8a48 100%); }
+.pstrip .pcell[data-k="isha"] { --sky: linear-gradient(180deg, #080c28 0%, #161d4f 70%, #252b68 100%); }
+.pstrip .pcell :is(.phill, .pbody) { position: absolute; pointer-events: none; }
+.pstrip .pcell :is(.phill, .pbody) * { stroke-width: inherit; }
+.pstrip .pcell .phill { inset-inline: 0; inset-block-end: 0; width: 100%; height: 42%; z-index: -1; }
+.pstrip .pcell .phill path { stroke: none; }
+.pstrip .pcell .pbody { --py: 10%; --px: 10px; width: 34px; height: 34px; inset-block-start: var(--py); inset-inline-end: var(--px); z-index: -2; }
+.pstrip .pcell .pbody circle, .pstrip .pcell .pbody rect { stroke: none; }
+.pstrip .pcell[data-k="fajr"] .pbody { --py: 52%; --px: 34%; }
+.pstrip .pcell[data-k="dhuhr"] .pbody { --py: 4%; --px: 22%; }
+.pstrip .pcell[data-k="asr"] .pbody { --py: 18%; --px: 10px; }
+.pstrip .pcell[data-k="maghrib"] .pbody { --py: 50%; --px: 14px; }
+.pstrip .pcell[data-k="isha"] .pbody { --py: 6%; --px: 16px; }
+.pstrip .pcell[data-k="fajr"], .pstrip .pcell[data-k="isha"] { background-image: radial-gradient(1.4px 1.4px at 22% 22%, #fff 99%, transparent), radial-gradient(1.1px 1.1px at 46% 12%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 64% 34%, rgba(255,255,255,.8) 99%, transparent), radial-gradient(1px 1px at 84% 58%, #fff 99%, transparent), var(--sky); }
+.pstrip .pcell .pname { justify-content: flex-start; gap: 8px; }
+.pstrip .pcell .pname b { font-size: 14.5px; letter-spacing: .01em; }
+.pstrip .pcell .pname .arabic { opacity: .8; }
+.pstrip .pcell .ptime { font: 700 20px var(--f-mono); letter-spacing: -.02em; }
+.pstrip .pcell .dot { position: static; flex: none; width: 18px; height: 18px; font-size: 10px; background: transparent; border: 2px dashed currentColor; color: inherit; opacity: .55; }
+.pstrip .pcell:not(.past):not(.prayed) .dot { display: none; }
+.pstrip .pcell.prayed .dot { background: var(--mint); color: #17171c; border: 2px solid #17171c; opacity: 1; }
+.pstrip .pcell.past { filter: saturate(.55) brightness(.92); }
+.pstrip .pcell.past .dot { opacity: .9; }
+.pstrip button.pcell:hover { background: var(--sky); transform: translateY(-2px); box-shadow: 0 5px 0 #17171c; filter: none; }
+.pstrip .pcell.is-next { background: var(--sky); color: var(--pfg); border: 2px solid #17171c; transform: translateY(-3px); box-shadow: 0 0 0 3px var(--yellow), 0 6px 0 3px #17171c; }
+.pstrip .pcell.is-next::after { content: ""; position: absolute; inset-inline-start: 12px; inset-block-end: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 0 rgba(255, 210, 63, .7); animation: pnext 1.8s ease-out infinite; }
+.pstrip .pcell.is-next .ptime { padding-inline-start: 14px; }
+@keyframes pnext { 70% { box-shadow: 0 0 0 7px rgba(255, 210, 63, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 210, 63, 0); } }
+@media (prefers-reduced-motion: reduce) { .pstrip .pcell.is-next::after { animation: none; } }
+@media (max-height: 980px) {
+  body.zen .pstrip .pcell { min-height: 0; padding: 8px 10px; gap: 4px; }
+  body.zen .pstrip .pcell .ptime { font-size: 17px; }
+}
+.pstrip .pcell { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "dot name" "time time"; align-content: space-between; column-gap: 0; row-gap: 10px; }
+.pstrip .pcell .dot { grid-area: dot; margin-inline-end: 7px; align-self: center; }
+.pstrip .pcell .pname { grid-area: name; align-self: center; min-width: 0; }
+.pstrip .pcell .pname b, .pstrip .pcell .pname .arabic { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pstrip .pcell .ptime { grid-area: time; text-shadow: 0 1px 8px color-mix(in srgb, var(--pfg) 0%, rgba(0,0,0,.25)); }
+.pstrip .pcell[data-k="dhuhr"] .ptime, .pstrip .pcell[data-k="asr"] .ptime { text-shadow: 0 1px 6px rgba(255,255,255,.5); }
+@media (max-height: 980px) { body.zen .pstrip .pcell { row-gap: 4px; } }
+.pstrip { container-type: inline-size; }
+@container (max-width: 820px) { .pstrip .pcell .pname .arabic { display: none; } }
+.pstrip .pcell[data-k="fajr"] .pbody { --py: 50%; --px: 10px; }
+.pstrip .pcell[data-k="dhuhr"] .pbody { --py: 3%; --px: 8px; }
+.pstrip .pcell[data-k="asr"] .pbody { --py: 22%; --px: 8px; }
+/* the prayer card is frosted blue glass: the home background shows through, softly blurred */
+.hero { background: linear-gradient(160deg, color-mix(in srgb, var(--blue) 88%, transparent), color-mix(in srgb, var(--blue) 74%, transparent)); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); }
+html:not(.photo-bg):not(.scene-bg) .hero { background: var(--blue); }
