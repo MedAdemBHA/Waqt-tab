@@ -400,3 +400,7 @@ Object.assign(MZ_I18N.ar, { ph_lake: "بحيرة جبلية", ph_forest: "غاب
 Object.assign(MZ_I18N.en, { vf_open: "Full screen", vf_close: "Close full screen" });
 Object.assign(MZ_I18N.fr, { vf_open: "Plein écran", vf_close: "Quitter le plein écran" });
 Object.assign(MZ_I18N.ar, { vf_open: "ملء الشاشة", vf_close: "إغلاق ملء الشاشة" });
+
+Object.assign(MZ_I18N.en, { vf_exact: "Word sync" });
+Object.assign(MZ_I18N.fr, { vf_exact: "Synchro mot à mot" });
+Object.assign(MZ_I18N.ar, { vf_exact: "تزامن كلمة بكلمة" });

@@ -455,14 +455,27 @@ function wordStart(v, i, d) { const [lead, len] = ayahSpan(d), cuts = wordCuts(v
 let followRaf = 0, followCur = -2;
 function paintFollow() {
   const a = player.audio, v = player.data;
-  const pct = a && a.duration ? `${(a.currentTime / a.duration) * 100}%` : "0%";
-  for (const b of $$("#plBar, #vfBar")) b.style.inlineSize = pct;
+  if (a && v && a._n === v.n) segTick(a);
+  let pct = 0, cur = -1;
+  if (a && v && a._n === v.n && !a._done) {
+    if (a._seg) {
+      const q = a._seg, t = a.currentTime * 1000;
+      pct = Math.max(0, Math.min(1, (t - q.from) / (q.to - q.from)));
+      if (t > 0 && (t >= q.from - 50 || !a.paused)) {
+        let k = -1; for (let i = 0; i < q.segs.length; i++) if (q.segs[i][1] <= t + 40) k = i;
+        cur = k >= 0 ? segTokens(v, q)[k] : -1;
+      }
+    } else if (a.duration) {
+      pct = a.currentTime / a.duration;
+      if (!a.ended && (a.currentTime > 0 || !a.paused)) cur = wordAt(v, a.currentTime, a.duration);
+    }
+  }
+  for (const b of $$("#plBar, #vfBar")) b.style.inlineSize = `${pct * 100}%`;
+  const ring = $("#vfRing"); if (ring) ring.style.strokeDashoffset = String(1 - pct);
   if (!v) return;
-  const live = a && a._n === v.n && a.duration && !a.ended && (a.currentTime > 0 || !a.paused);
-  const cur = live ? wordAt(v, a.currentTime, a.duration) : -1;
   for (const p of $$(".verse .ar, .vf-ar")) {
     p.classList.toggle("following", cur >= 0);
-    for (const w of p.querySelectorAll(".vw")) { const i = Number(w.dataset.w); w.classList.toggle("on", i === cur); w.classList.toggle("done", i < cur); }
+    for (const w of p.querySelectorAll(".vw")) { const i = Number(w.dataset.w); w.classList.toggle("on", i === cur); w.classList.toggle("done", cur >= 0 && i < cur); }
   }
   if (cur !== followCur && cur >= 0) { const w = $(`#verseFs .vw[data-w="${cur}"]`); w?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
   followCur = cur;
@@ -488,8 +501,11 @@ document.addEventListener("click", e => {
   const w = e.target.closest?.(".vw"); if (!w) return;
   const sel = getSelection(); if (sel && !sel.isCollapsed) return;
   const a = player.audio, v = player.data;
-  if (!a || !v || a._n !== v.n || !a.duration) return;
-  a.currentTime = wordStart(v, Number(w.dataset.w), a.duration); paintFollow();
+  if (!a || !v || a._n !== v.n || !(a._seg || a.duration)) return;
+  const i = Number(w.dataset.w);
+  if (a._seg) { const k = segTokens(v, a._seg).indexOf(i); if (k < 0) return; a._done = false; a.currentTime = a._seg.segs[k][1] / 1000; }
+  else a.currentTime = wordStart(v, i, a.duration);
+  paintFollow();
 });
 // Full screen: one ayah, large, on the home photo or the mushaf paper.
 let verseFs = false, vfFull = false;
@@ -499,27 +515,35 @@ function renderVerseFs() {
   if (!el) { el = document.createElement("div"); el.id = "verseFs"; el.className = "verse-fs"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); document.body.append(el); fresh = true; }
   const pb = document.documentElement.classList.contains("photo-bg") ? $(".page-bg")?.style.backgroundImage || "" : "";
   el.classList.toggle("photo", !!pb); el.style.setProperty("--vf-img", pb || "none");
-  const a = player.audio, on = !!(a && !a.paused && a._n === v.n), ar = S().lang === "ar";
+  const a = player.audio, on = !!(a && !a.paused && a._n === v.n), ar = S().lang === "ar", n = x => digits(x);
   el.setAttribute("aria-label", `${v.surahEn} ${v.surahNum}:${v.ayah}`);
   const size = v.ar.length > 520 ? " xlong" : v.ar.length > 260 ? " long" : "";
+  const exact = !!QDC[S().reciter];
   el.innerHTML = `
     <header class="vf-top">
-      <span class="vf-surah" lang="ar" dir="rtl">${esc(v.surahAr)}</span>
-      <span class="vf-meta">${ar ? `${esc(digits(v.surahNum))}:${esc(digits(v.ayah))}` : `${esc(v.surahEn)} · ${v.surahNum}:${v.ayah}`}</span>
       <button class="vf-btn vf-x" data-act="verse-fs" aria-label="${esc(T("vf_close"))}" title="${esc(T("vf_close"))} (Esc)">${ICON.x}</button>
+      <div class="vf-title">
+        <span class="vf-surah" lang="ar" dir="rtl"><i aria-hidden="true">۞</i>${esc(v.surahAr)}<i aria-hidden="true">۞</i></span>
+        <span class="vf-meta">${ar ? "" : `${esc(v.surahEn)} · `}${esc(T("ayah_of", { n: n(v.ayah), t: n(v.ayahs || "") }))} · ${esc(T("juz", { n: n(v.juz || 1) }))}</span>
+      </div>
+      <span class="vf-sp" aria-hidden="true"></span>
     </header>
     <main class="vf-body">
       <p class="ar vf-ar${size}" lang="ar" dir="rtl">${ayahWords(v)} <span class="ayah-no">${arNum(v.ayah)}</span></p>
       ${v.tr ? `<p class="tr vf-tr" dir="auto" lang="${esc(v.ed.split(".")[0])}">${esc(v.tr)}</p>` : ""}
     </main>
     <footer class="vf-bar">
-      <button class="vf-btn vf-nav" data-act="ayah-prev" aria-label="${esc(T("prev_ayah"))}" title="${esc(T("prev_ayah"))}">${ICON.prev}</button>
-      <button class="vf-btn vf-play ${on ? "on" : ""}" data-act="verse-play" aria-label="${esc(T(on ? "pause" : "listen"))}">${on ? ICON.pause : ICON.play}</button>
-      <button class="vf-btn vf-nav fwd" data-act="ayah-next" aria-label="${esc(T("next_ayah"))}" title="${esc(T("next_ayah"))}">${ICON.next}</button>
-    </footer>
-    <div class="vf-prog"><i id="vfBar"></i></div>`;
+      <span class="vf-rec">${esc(reciterName(reciter()[0], reciter()[1]))}${exact ? ` <b title="${esc(T("vf_exact"))}">● ${esc(T("vf_exact"))}</b>` : ""}</span>
+      <div class="vf-ctl">
+        <button class="vf-btn vf-nav" data-act="ayah-prev" aria-label="${esc(T("prev_ayah"))}" title="${esc(T("prev_ayah"))}">${ICON.prev}</button>
+        <button class="vf-btn vf-play ${on ? "on" : ""}" data-act="verse-play" aria-label="${esc(T(on ? "pause" : "listen"))}">${on ? ICON.pause : ICON.play}</button>
+        <svg class="vf-ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="37" pathLength="1"/><circle id="vfRing" cx="40" cy="40" r="37" pathLength="1"/></svg>
+        <button class="vf-btn vf-nav fwd" data-act="ayah-next" aria-label="${esc(T("next_ayah"))}" title="${esc(T("next_ayah"))}">${ICON.next}</button>
+      </div>
+      <button class="vf-loop" data-act="vf-loop" aria-pressed="${!!player.loop}" title="${esc(T("keep_playing"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>${esc(T("keep_playing"))}</span></button>
+    </footer>`;
   paintFollow();
-  if (fresh) el.querySelector(".vf-play")?.focus();
+  if (fresh) { el.tabIndex = -1; el.focus(); }
 }
 function verseFsOpen(open) {
   verseFs = open;
@@ -533,21 +557,80 @@ function verseFsOpen(open) {
   }
 }
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && verseFs && vfFull) { vfFull = false; verseFsOpen(false); } });
-function stopAudio() { const a = player.audio; if (!a) return; a._dead = true; player.audio = null; a.pause(); a.removeAttribute("src"); a.load(); }
-function playAyah() {
+// Exact word timings: quran.com publishes, for these reciters, the whole-surah recording with the start and end of
+// every word. We play that recording from the ayah's start, so the highlight follows the voice word by word.
+const QDC = { "ar.alafasy": 7, "ar.husary": 6, "ar.minshawi": 9, "ar.abdulbasitmurattal": 2, "ar.abdurrahmaansudais": 3, "ar.saoodshuraym": 10, "ar.shaatree": 4, "ar.hanirifai": 5 };
+const qdcCache = new Map();
+async function qdcVerse(v) {
+  const id = QDC[S().reciter]; if (!id || !v?.surahNum) return null;
+  const key = id + ":" + v.surahNum;
+  let c = qdcCache.get(key);
+  if (!c) {
+    c = fetch(`https://api.qurancdn.com/api/qdc/audio/reciters/${id}/audio_files?chapter=${v.surahNum}&segments=true`, { signal: AbortSignal.timeout(8000) })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error(r.status)))
+      .then(d => { const f = d.audio_files?.[0]; if (!f || !/^https:\/\//.test(f.audio_url)) throw new Error("no audio"); return { url: f.audio_url, m: new Map((f.verse_timings || []).map(t => [t.verse_key, t])) }; });
+    qdcCache.set(key, c); c.catch(() => qdcCache.delete(key));
+  }
+  try {
+    const { url, m } = await c, t = m.get(`${v.surahNum}:${v.ayah}`);
+    if (!t || !(t.timestamp_to > t.timestamp_from)) return null;
+    const segs = (t.segments || []).filter(x => x.length >= 3).map(x => [Number(x[0]), Number(x[x.length - 2]), Number(x[x.length - 1])]).filter(x => x.every(Number.isFinite));
+    return segs.length ? { url, from: Number(t.timestamp_from), to: Number(t.timestamp_to), segs } : null;
+  } catch { return null; }
+}
+// which word span each timed word lights up (tokens that are only pause marks are skipped; a leading basmala is left out)
+function segTokens(v, q) {
+  if (q._map && q._v === v) return q._map;
+  const li = []; v.ar.split(/\s+/).filter(Boolean).forEach((w, i) => { if (/[ء-يٱ-ۓ]/.test(w)) li.push(i); });
+  const maxPos = Math.max(...q.segs.map(x => x[0])), off = Math.max(0, li.length - maxPos);
+  q._v = v; return (q._map = q.segs.map(x => li[off + x[0] - 1] ?? -1));
+}
+let playTok = 0;
+function stopAudio() { playTok++; const a = player.audio; if (!a) return; a._dead = true; player.audio = null; a.pause(); a.removeAttribute("src"); a.load(); }
+async function playAyah() {
   const v = player.data; if (!v) return;
-  if (player.audio && player.audio._n === v.n) { player.audio.paused ? player.audio.play().catch(() => {}) : player.audio.pause(); return; }
+  const cur = player.audio;
+  if (cur && cur._n === v.n) {
+    if (cur.paused) { if (cur._seg && cur._done) { cur.currentTime = cur._seg.from / 1000; cur._done = false; } cur.play().catch(() => {}); }
+    else cur.pause();
+    return;
+  }
   stopAudio();
+  const tok = playTok;
+  $$('[data-act="verse-play"]').forEach(b => b.classList.add("loading"));
+  const q = await qdcVerse(v);
+  $$('[data-act="verse-play"]').forEach(b => b.classList.remove("loading"));
+  if (tok !== playTok || player.data !== v) return;
   const [ed, , br] = reciter();
-  const a = new Audio(`https://cdn.islamic.network/quran/audio/${br}/${ed}/${v.n}.mp3`); a._n = v.n;
+  const a = new Audio(q ? `${q.url}#t=${(q.from / 1000).toFixed(2)}` : `https://cdn.islamic.network/quran/audio/${br}/${ed}/${v.n}.mp3`);
+  a._n = v.n; a._seg = q; a.preload = "auto";
+  if (q) a.addEventListener("loadedmetadata", () => { if (Math.abs(a.currentTime * 1000 - q.from) > 300) a.currentTime = q.from / 1000; }, { once: true });
   a.volume = Number(S().sound.volume) || 0.8;
   const live = fn => () => { if (!a._dead) fn(); };
   a.addEventListener("play", live(() => { syncPlayUI(); follow(); })); a.addEventListener("pause", live(syncPlayUI));
   a.addEventListener("play", () => audioFocus("quran", true)); for (const ev of ["pause", "ended", "error"]) a.addEventListener(ev, () => audioFocus("quran", false));
   a.addEventListener("timeupdate", live(updateProgress));
-  a.addEventListener("ended", live(async () => { if (player.loop) { await loadVerse(player.n + 1); playAyah(); } else renderPlayer(); }));
+  a.addEventListener("ended", live(async () => { if (a._seg) { a.currentTime = a._seg.to / 1000; return segTick(a, true); } if (player.loop) { await loadVerse(player.n + 1); playAyah(); } else renderPlayer(); }));
   a.addEventListener("error", live(() => { toast(T("audio_failed")); stopAudio(); renderPlayer(); }));
   player.audio = a; a.play().catch(() => {});
+}
+// The surah recording keeps going past the ayah: stop at its end, or with "keep playing" glide on to the next one.
+function segTick(a, force) {
+  if (!a._seg || a._dead || a._adv || (a.paused && !force) || a._done) return;
+  if (!force && a.currentTime * 1000 < a._seg.to - 60) return;
+  a._adv = true;
+  (async () => {
+    if (player.loop) {
+      const ch = player.data?.surahNum;
+      await loadVerse(player.n + 1);
+      const v = player.data;
+      if (!a._dead && v && v.surahNum === ch && !a.ended) {
+        const q = await qdcVerse(v);
+        if (q && !a._dead) { a._n = v.n; a._seg = q; if (Math.abs(a.currentTime * 1000 - q.from) > 500) a.currentTime = q.from / 1000; a._adv = false; syncPlayUI(); follow(); return; }
+      }
+      if (!a._dead) { stopAudio(); playAyah(); }
+    } else { a._done = true; a._adv = false; a.pause(); paintFollow(); }
+  })();
 }
 function renderReminder() {
   const list = self.MZ_REMINDERS, i = (dayNum() + reminderShift) % list.length, el = $("#verse");
@@ -1780,6 +1863,7 @@ const A = {
   "vp-quick": el => { versePick = false; stopAudio(); loadVerse(mzAyahN(Number(el.dataset.s), 1)); },
   "verse-today": async () => { versePick = false; stopAudio(); await loadVerse(dayAyah()); },
   "verse-fs": () => verseFsOpen(!verseFs),
+  "vf-loop": el => { player.loop = !player.loop; el.setAttribute("aria-pressed", String(player.loop)); const c = $('#verse [data-act="ayah-loop"]'); if (c) c.checked = player.loop; },
   "verse-copy": async () => { const v = player.data; if (!v) return; try { await navigator.clipboard.writeText(`${v.ar}\n\n${v.tr}\n— ${v.surahEn} ${v.surahNum}:${v.ayah}`); toast(T("verse_copied")); } catch { toast(T("copy_failed")); } },
   "reminder-next": () => { reminderShift++; renderReminder(); },
   "wird-log": el => logPages(Number(el.dataset.n)),

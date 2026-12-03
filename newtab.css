@@ -1867,3 +1867,47 @@ body.zen .topline .link-dock :is(.link-tile > a, .add-tile) { height: 30px; bord
 /* the prayer card is frosted blue glass: the home background shows through, softly blurred */
 .hero { background: linear-gradient(160deg, color-mix(in srgb, var(--blue) 88%, transparent), color-mix(in srgb, var(--blue) 74%, transparent)); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); }
 html:not(.photo-bg):not(.scene-bg) .hero { background: var(--blue); }
+
+/* follow-along v2: every word keeps its colour; the word being recited gets a solid gold mark */
+.ar.following .vw, .ar.following .vw.done { opacity: 1; }
+.ar.following .vw.on { background: #f2c14e; color: #1a1408; box-shadow: 0 0 0 .12em #f2c14e; text-shadow: none; }
+[data-act="verse-play"].loading { opacity: .7; pointer-events: none; }
+
+/* full screen v2: blurred, darker photo; centred title; play button with a progress ring */
+.verse-fs.photo { background: #0b0b0d; }
+.verse-fs.photo::before { content: ""; position: absolute; inset: -30px; background: var(--vf-img) center / cover no-repeat; filter: blur(7px) brightness(.42) saturate(1.1); }
+.verse-fs.photo::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 45%, rgba(6, 6, 8, .15), rgba(6, 6, 8, .7)); }
+.verse-fs { --vf-gold: #e3b453; }
+:root[data-theme="dark"] .verse-fs:not(.photo) { background: radial-gradient(120% 90% at 50% 40%, #1b1913, #0d0c0a); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .verse-fs:not(.photo) { background: radial-gradient(120% 90% at 50% 40%, #1b1913, #0d0c0a); } }
+.verse-fs > * { position: relative; z-index: 1; }
+.vf-top { display: grid; grid-template-columns: 50px 1fr 50px; align-items: start; padding: 20px clamp(16px, 3vw, 32px) 0; }
+.vf-top .vf-x { margin: 0; }
+.vf-title { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.vf-surah { display: inline-flex; align-items: center; gap: 14px; font: 400 clamp(26px, 2.4vw, 38px)/1.3 var(--f-ar); padding: 4px 26px; border-block: 1.5px solid color-mix(in srgb, var(--vf-gold) 55%, transparent); }
+.vf-surah i { font-style: normal; font-size: .55em; color: var(--vf-gold); }
+.vf-meta { font: 600 12.5px var(--f-mono); letter-spacing: .05em; opacity: .7; text-transform: uppercase; }
+.vf-ar { color: inherit; }
+.vf-ar .ayah-no { color: var(--vf-gold); border-color: var(--vf-gold); }
+.vf-tr { max-width: 880px; padding-top: 18px; border-top: 1px solid var(--vf-line); opacity: .88; font-size: clamp(17px, 1.45vw, 23px); }
+.verse-fs.photo .vf-ar { text-shadow: 0 2px 24px rgba(0, 0, 0, .55); }
+.vf-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: 10px clamp(16px, 3vw, 32px) clamp(18px, 4vh, 34px); }
+.vf-ctl { position: relative; display: flex; align-items: center; gap: 20px; }
+.vf-play { position: relative; z-index: 1; width: 66px; height: 66px; }
+.vf-ring { position: absolute; left: 50%; top: 50%; width: 80px; height: 80px; transform: translate(-50%, -50%) rotate(-90deg); pointer-events: none; }
+.vf-ring circle { fill: none; stroke-width: 3; }
+.vf-ring circle:first-child { stroke: var(--vf-line); }
+#vfRing { stroke: var(--vf-gold); stroke-dasharray: 1; stroke-dashoffset: 1; stroke-linecap: round; transition: stroke-dashoffset .25s linear; }
+.vf-rec { justify-self: start; font: 600 13px var(--f-body); opacity: .8; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.vf-rec b { font: 700 11px var(--f-mono); letter-spacing: .04em; color: var(--vf-gold); text-transform: uppercase; }
+.vf-loop { justify-self: end; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding-inline: 14px; border-radius: 999px; border: 1.5px solid var(--vf-line); background: transparent; color: inherit; font: 600 13px var(--f-body); cursor: pointer; opacity: .8; }
+.vf-loop svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vf-loop:hover { opacity: 1; border-color: currentColor; }
+.vf-loop[aria-pressed="true"] { opacity: 1; background: var(--vf-gold); border-color: var(--vf-gold); color: #1a1408; }
+.vf-prog { display: none; }
+@media (max-width: 760px) { .vf-bar { grid-template-columns: 1fr; justify-items: center; } .vf-rec, .vf-loop { justify-self: center; } .vf-loop span { display: none; } }
+.vf-ring { width: 86px; height: 86px; }
+.verse-fs .vf-btn:focus { outline: none; }
+.verse-fs .vf-btn:focus-visible { outline: 2px solid var(--vf-gold); outline-offset: 3px; }
+.verse-fs .vf-play:focus-visible { outline-offset: 12px; }
+.verse-fs:focus { outline: none; }
