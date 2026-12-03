@@ -1438,3 +1438,10 @@ body.zen #pomo .bigplay { width: 46px; height: 46px; }
 .fs-timer .fs-center .fs-task, .fs-flipwrap .fs-task, .fs-sandinfo .fs-task { font-size: 15px; opacity: .9; max-width: 30ch; }
 .fs-timer.riso .fs-modes button[aria-pressed="true"] { background: var(--fg); color: #1C1F4A; text-shadow: none; }
 .fs-timer.riso .fs-modes { background: var(--chip); }
+/* smaller clock panels so the scene shows through */
+.fs-sandwrap { gap: 22px; padding: 18px 26px; border-radius: 28px; background: color-mix(in srgb, var(--disc, rgba(20,20,40,.45)) 70%, transparent); }
+.fs-sand { height: min(30vh, 36vw); }
+.fs-sandinfo { gap: 8px; }
+.fs-sandinfo #fsTime { font-size: min(8.5vh, 6.5vw); }
+.fs-flipwrap { gap: 12px; padding: 16px 22px; border-radius: 28px; background: color-mix(in srgb, var(--disc, rgba(20,20,40,.45)) 70%, transparent); }
+.fs-flip { --fh: min(17vh, 10.5vw); }
