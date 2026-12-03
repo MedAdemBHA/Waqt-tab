@@ -499,10 +499,75 @@ function mascot(i) {
   ][i];
   return `<svg class="mascot lv${i}" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="44" r="28" fill="${face}" stroke="#17171c" stroke-width="2.6"/>${extra}</svg>`;
 }
+// ---------- full-screen timer ----------
+const FS_R = 140, FS_C = 2 * Math.PI * FS_R;
+function fsTimer(open) {
+  let el = $("#fsTimer");
+  if (open === false || (open == null && el)) { if (el) { el.classList.add("closing"); setTimeout(() => el.remove(), 220); } if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); return; }
+  if (el) return;
+  el = document.createElement("section"); el.id = "fsTimer"; el.className = "fs-timer"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", T("card_pomo"));
+  document.body.append(el); renderFs();
+  el.requestFullscreen?.().catch(() => {}); // a real full screen when the browser allows it; otherwise it still fills the tab
+  el.tabIndex = -1; el.focus({ preventScroll: true });
+}
+function renderFs() {
+  const el = $("#fsTimer"); if (!el) return;
+  const running = pomo.status === "running", paused = pomo.status === "paused", today = stats[mzDayKey()] || { focusMin: 0, sessions: 0 };
+  const label = { focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode];
+  el.dataset.mode = pomo.mode === "focus" ? "focus" : "break"; el.classList.toggle("running", running);
+  el.innerHTML = `
+    <button class="fs-close icon-btn" data-act="fs-close" aria-label="${esc(T("close"))}" title="${esc(T("close"))} (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="fs-stage">
+      <div class="fs-ring"><svg viewBox="0 0 320 320" aria-hidden="true"><circle class="t" cx="160" cy="160" r="${FS_R}"/><circle class="b" id="fsBar" cx="160" cy="160" r="${FS_R}" style="stroke-dasharray:${FS_C}"/></svg>
+        <div class="fs-center"><small>${esc(label)}${paused ? ` · ${esc(T("paused"))}` : ""}</small><b id="fsTime">${esc(digits(mmss(pomoLeft())))}</b>${pomo.task ? `<span class="fs-task">${esc(pomo.task)}</span>` : ""}</div></div>
+      <div class="fs-controls">
+        <button class="icon-btn" data-act="pomo-reset" aria-label="${esc(T("reset"))}" title="${esc(T("reset"))}">${ICON.reset}</button>
+        <button class="fs-play" data-act="${running ? "pomo-pause" : "pomo-start"}" aria-label="${esc(running ? T("pause") : paused ? T("resume") : T("start"))}">${running ? ICON.pause : ICON.play}</button>
+        <button class="icon-btn" data-act="pomo-skip" aria-label="${esc(T("skip"))}" title="${esc(T("skip"))}">${ICON.skip}</button>
+      </div>
+      <div class="fs-foot">${mascot(lvlOf(today.focusMin))}<div><b>${esc(T("lvl_" + lvlOf(today.focusMin)))}</b><span>🍅 ${esc(hm(today.focusMin))} · ${esc(T("fs_sessions", { n: digits(today.sessions || 0) }))}</span></div></div>
+    </div>`;
+  updateFs();
+}
+function updateFs() {
+  const el = $("#fsTimer"); if (!el) return;
+  const left = pomoLeft(), total = minutesFor(pomo.mode) * 60000;
+  const t = $("#fsTime"); if (t) t.textContent = digits(mmss(left));
+  const b = $("#fsBar"); if (b) b.style.strokeDashoffset = String(FS_C * (left / total));
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && $("#fsTimer") && !$("#fsTimer").classList.contains("closing")) fsTimer(false); });
+
+// ---------- party: confetti when a focus session ends or a new level is reached ----------
+function party(big = false) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = document.createElement("canvas"); cv.className = "party"; document.body.append(cv);
+  const dpr = devicePixelRatio || 1, W = cv.width = innerWidth * dpr, H = cv.height = innerHeight * dpr, ctx = cv.getContext("2d");
+  const colors = ["#8b7cf6", "#ff7a3d", "#2fbf71", "#ffd23f", "#ff5a8a", "#3d6bff"], n = big ? 260 : 160;
+  const parts = Array.from({ length: n }, (_, i) => { const left = i % 2 === 0; return {
+    x: left ? 0 : W, y: H * (0.55 + Math.random() * 0.3), vx: (left ? 1 : -1) * (6 + Math.random() * 12) * dpr, vy: -(14 + Math.random() * 16) * dpr,
+    r: (4 + Math.random() * 6) * dpr, c: colors[i % colors.length], a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, shape: i % 3 }; });
+  const t0 = performance.now();
+  (function frame(t) {
+    const k = (t - t0) / 1000; ctx.clearRect(0, 0, W, H);
+    for (const p of parts) {
+      p.vy += 0.5 * dpr; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - (k - 2.2)); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c;
+      if (p.shape === 0) ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); else if (p.shape === 1) { ctx.beginPath(); ctx.arc(0, 0, p.r / 1.6, 0, 7); ctx.fill(); } else { ctx.beginPath(); ctx.moveTo(0, -p.r); ctx.lineTo(p.r, p.r); ctx.lineTo(-p.r, p.r); ctx.fill(); }
+      ctx.restore();
+    }
+    if (k < 3.2) requestAnimationFrame(frame); else cv.remove();
+  })(t0);
+}
+function celebrate(title, sub, lvl) {
+  party(true);
+  const el = document.createElement("div"); el.className = "party-card"; el.setAttribute("role", "status");
+  el.innerHTML = `${mascot(lvl)}<b>${esc(title)}</b><span>${esc(sub)}</span>`;
+  document.body.append(el); setTimeout(() => el.classList.add("out"), 3200); setTimeout(() => el.remove(), 3600);
+}
 let lastLvl = -1;
 function renderLevel(min) {
   const i = lvlOf(min), next = LVL[i + 1], pct = next ? Math.round((min - LVL[i].at) / (next.at - LVL[i].at) * 100) : 100;
-  if (lastLvl >= 0 && i > lastLvl) toast(`${T("lvl_up")} ${T("lvl_" + i)}`);
+  if (lastLvl >= 0 && i > lastLvl) setTimeout(() => celebrate(`${T("lvl_up")} ${T("lvl_" + i)}`, T("lvl_" + i + "_s"), i), 600);
   lastLvl = i;
   return `<div class="pomo-lvl lv${i}">${mascot(i)}<div class="lvl-txt"><small>${esc(T("lvl_n", { n: digits(i) }))} · ${esc(hm(min))}</small><b>${esc(T("lvl_" + i))}</b><span>${esc(T("lvl_" + i + "_s"))}</span>
     ${next ? `<i class="lvl-bar" style="--p:${pct}%" title="${esc(T("lvl_next", { t: hm(next.at - min) }))}"></i>` : ""}</div></div>`;
@@ -517,7 +582,7 @@ function renderPomo() {
     ${running ? `<span class="sticker s-yellow tilt corner">${esc(pomo.mode === "focus" ? T("focus") : T("brk"))}</span>` : ""}
     <div class="card-head">
       <div class="seg" role="group" aria-label="${esc(T("timer_mode"))}">${[["focus", T("focus")], ["short", T("brk")], ["long", T("long")]].map(([m, l]) => `<button data-act="pomo-mode" data-mode="${m}" aria-pressed="${pomo.mode === m}">${esc(l)}</button>`).join("")}</div>
-      <span class="pill" title="${esc(T("focus_today"))}">🍅 ${hm(today.focusMin)}</span>
+      <span class="row" style="gap:6px"><span class="pill" title="${esc(T("focus_today"))}">🍅 ${hm(today.focusMin)}</span><button class="icon-btn small fs-btn" data-act="fs-open" aria-label="${esc(T("fs_open"))}" title="${esc(T("fs_open"))} (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></span>
     </div>
     <div class="pomo-body">
       <div class="ring ${pomo.mode === "focus" ? "" : "break"}">
@@ -545,6 +610,7 @@ function renderPomo() {
 }
 function updatePomoLive() {
   const left = pomoLeft(), total = minutesFor(pomo.mode) * 60000;
+  updateFs();
   const t = $("#pomoTime"); if (t) t.textContent = mmss(left);
   const im = $("#imTime"); if (im) {
     const st = pomo.status, d = $("#timerDrawer");
@@ -1195,6 +1261,8 @@ const A = {
   },
   "athan-stop": () => { MZSound?.stopAthan(); if (EXT) send({ type: "athan-stop" }); },
   "pomo-start": () => send({ type: "pomo-start", task: $("#pomoTask")?.value || "" }),
+  "fs-open": () => { timerDrawer(false); fsTimer(true); },
+  "fs-close": () => fsTimer(false),
   "pomo-len": el => { if (pomo.status !== "idle") return; S().focus = Number(el.dataset.m); save(); renderPomo(); },
   "pomo-chime": () => { S().sound.chime = S().sound.chime === false; save(); renderPomo(); if (S().sound.chime) globalThis.MZSound?.chime("focus", S().sound.volume); },
   "pomo-pause": () => send({ type: "pomo-pause" }), "pomo-reset": () => send({ type: "pomo-reset" }), "pomo-skip": () => send({ type: "pomo-skip" }),
@@ -1249,6 +1317,8 @@ document.addEventListener("keydown", e => {
     if (e.key === (rtl ? "ArrowLeft" : "ArrowRight")) { e.preventDefault(); return A["ath-next"](); }
     if (e.key === (rtl ? "ArrowRight" : "ArrowLeft")) { e.preventDefault(); return A["ath-prev"](); }
   }
+  if (e.key === "Escape" && $("#fsTimer")) { fsTimer(false); return; }
+  if ($("#fsTimer") && (e.key === " " || e.key === "Enter") && !/^(BUTTON|INPUT)$/.test(document.activeElement?.tagName || "")) { e.preventDefault(); A[pomo.status === "running" ? "pomo-pause" : "pomo-start"](); return; }
   if (e.key === "Escape" && $("#timerDrawer").classList.contains("open")) { timerDrawer(false); return; }
   if (e.key === "Escape") { if ($("#overlay").innerHTML && !$(".onboard")) closeOverlay(); else if (addingLink) { addingLink = false; renderLinks(); } return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
@@ -1257,6 +1327,7 @@ document.addEventListener("keydown", e => {
   if (e.altKey && /^Digit[1-9]$/.test(e.code)) { const sp = mz.spaces[Number(e.code.slice(5)) - 1]; if (sp) { e.preventDefault(); setSpace(sp.id); } return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "/") { e.preventDefault(); $("#q").focus(); }
+  if (e.key.toLowerCase() === "f" && W().timer) { fsTimer(); return; }
   const v = { t: "today", p: "projects", i: "ideas", j: "journal" }[e.key.toLowerCase()]; if (v) setView(v);
 });
 document.addEventListener("submit", e => {
@@ -1602,9 +1673,11 @@ fancyAll(document);
   if (EXT) chrome.runtime.onMessage.addListener(msg => { if (msg?.target === "offscreen" && msg.type === "athan-stop") MZSound?.stopAthan(); });
   if (EXT) chrome.storage.onChanged.addListener((ch, area) => {
     if (area !== "local") return;
-    if (ch.pomo) { pomo = { ...MZ_POMO, ...(ch.pomo.newValue || {}) }; if (document.activeElement?.id !== "pomoTask") renderPomo(); else updatePomoLive(); }
+    if (ch.pomo) { const was = pomo; pomo = { ...MZ_POMO, ...(ch.pomo.newValue || {}) };
+      if (was.mode === "focus" && pomo.mode !== "focus" && (pomo.cycle || 0) > (was.cycle || 0) && !document.hidden) { const m = minutesFor("focus"); setTimeout(() => celebrate(T("fs_done", { m: digits(m) }), T("fs_done_s"), lvlOf((stats[mzDayKey()]?.focusMin) || 0)), 300); }
+      renderFs(); if (document.activeElement?.id !== "pomoTask") renderPomo(); else updatePomoLive(); }
     if (ch.yt) { yt = ch.yt.newValue || {}; renderYt(); }
-    if (ch.stats) { stats = ch.stats.newValue || {}; renderPomo(); }
+    if (ch.stats) { stats = ch.stats.newValue || {}; renderPomo(); renderFs(); }
     if (ch.prayed) { prayed = ch.prayed.newValue || {}; renderHero(); renderWird(); }
     if (ch.notes) { notes = ch.notes.newValue || []; renderSubbar(); if (S().view === "journal" && !$("#overlay").children.length && document.activeElement?.id !== "jq") renderJournal(); }
     if (ch.athkar && ch.athkar.newValue) { ath = { c: {}, done: {}, hist: {}, t: {}, ...ch.athkar.newValue }; renderAthkar(); if (athView) renderAthModal(); }

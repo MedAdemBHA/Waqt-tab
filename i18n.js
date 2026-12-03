@@ -334,3 +334,7 @@ Object.assign(MZ_I18N.ar, { hr_short: "س", lvl_up: "ارتقيت مستوى!", 
   lvl_3: "وضع الوحش", lvl_3_s: "ساعتان. لا أحد يوقفك الآن.",
   lvl_4: "وضع الراهب", lvl_4_s: "ثلاث ساعات. هدوء وعمق.",
   lvl_5: "روح المس العشب", lvl_5_s: "أكثر من ٤ ساعات. اشرب ماء، تمدّد، واخرج قليلًا." });
+
+Object.assign(MZ_I18N.en, { fs_open: "Full screen", fs_sessions: "{n} sessions", fs_done: "{m} minutes of focus, done!", fs_done_s: "Take your break. You earned it." });
+Object.assign(MZ_I18N.fr, { fs_open: "Plein écran", fs_sessions: "{n} sessions", fs_done: "{m} minutes de concentration, bravo !", fs_done_s: "Prends ta pause, tu l'as méritée." });
+Object.assign(MZ_I18N.ar, { fs_open: "ملء الشاشة", fs_sessions: "{n} جلسات", fs_done: "{m} دقيقة تركيز، أحسنت!", fs_done_s: "خذ استراحتك، تستحقها." });
