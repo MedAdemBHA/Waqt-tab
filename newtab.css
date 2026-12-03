@@ -758,3 +758,54 @@ body.zen .mix-info, body.zen .mix-new { display: none; }
 :root[dir="rtl"] { --f-mono: "DM Mono", "Cairo", ui-monospace, monospace; }
 :root[dir="rtl"] body * { letter-spacing: 0 !important; }
 :root[dir="rtl"] .ring .lbl { font-family: var(--f-body); font-size: 12px; }
+
+/* ---------- pinned project menu ---------- */
+.proj-pill summary { gap: 8px; transition: transform .15s var(--ease), box-shadow .15s var(--ease); box-shadow: 0 3px 0 var(--ink); }
+.proj-pill summary:hover { transform: translateY(-1px); box-shadow: 0 4px 0 var(--ink); }
+.proj-pill[open] summary { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.proj-pill summary small { font: 600 11px var(--f-mono); padding: 1px 7px; border-radius: 999px; background: var(--surface); border: 1.5px solid var(--ink); }
+.proj-pill summary .caret { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s var(--ease); }
+.proj-pill[open] summary .caret { transform: rotate(180deg); }
+.proj-pill .pop { width: 300px; max-width: calc(100vw - 32px); padding: 10px; gap: 8px; animation: pop-in .18s var(--ease); }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+.proj-pill .pop-head { display: flex; align-items: center; gap: 8px; padding: 4px 6px 0; }
+.proj-pill .pop-head b { flex: 1; min-width: 0; font: 800 16px var(--f-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-pill .pop-head .btn, .proj-pill .pop-foot .btn { margin: 0; }
+.proj-pill .pop-head .btn svg, .proj-pill .pop-foot .btn svg { width: 13px; height: 13px; }
+.proj-pill .pop-desc { margin: 0; padding: 0 6px; font-size: 13px; color: var(--muted); }
+.proj-pill .pop-links { display: flex; flex-direction: column; gap: 2px; max-height: min(360px, 60vh); overflow: auto; border-block: 1.5px solid var(--soft-line); padding: 6px 2px; }
+.proj-pill .pop a { gap: 12px; padding: 7px 8px; }
+.proj-pill .pop a > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.proj-pill .pop a b { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-pill .pop a small { font: 500 11px var(--f-mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; unicode-bidi: plaintext; }
+.proj-pill .pop a img, .proj-pill .pop a .letter { flex: none; width: 26px; height: 26px; border-radius: 8px; }
+.proj-pill .pop a:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.proj-pill .pop-empty { padding: 8px; }
+.proj-pill .pop-foot { display: flex; justify-content: space-between; gap: 8px; }
+
+/* ---------- timer island: one column, made for the dark panel ---------- */
+.side-drawer .card.pomo { background: transparent; border: 0; box-shadow: none; padding: 4px 0 0; gap: 16px; }
+.side-drawer .pomo .card-head { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.side-drawer .pomo .card-head .seg { align-self: stretch; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border-color: transparent; }
+.side-drawer .pomo .seg button { color: var(--muted); }
+.side-drawer .pomo .seg button[aria-pressed="true"] { background: var(--fg); color: #111114; }
+.side-drawer .pomo .card-head .pill { order: 2; align-self: center; background: var(--surface); border-color: transparent; color: var(--fg); }
+.side-drawer .pomo-body { flex-direction: column; gap: 18px; }
+.side-drawer .pomo .ring, .side-drawer .pomo .ring svg { width: 200px; height: 200px; }
+.side-drawer .pomo .ring::after { inset: 24px; border: 0; background: var(--surface); }
+.side-drawer .pomo .ring .track { stroke: var(--surface-2); }
+.side-drawer .pomo .ring .time { font-size: 46px; color: var(--fg); }
+.side-drawer .pomo-side { width: 100%; gap: 14px; }
+.side-drawer .pomo-side input { background: var(--surface); border-color: transparent; color: var(--fg); text-align: center; }
+.side-drawer .pomo-side input::placeholder { color: var(--muted); }
+.side-drawer .pomo-side > .row:first-of-type { justify-content: center; gap: 14px; }
+.side-drawer .pomo .icon-btn { background: var(--surface); border-color: transparent; box-shadow: none; color: var(--fg); }
+.side-drawer .pomo .bigplay { background: var(--fg); color: #111114; border-color: transparent; box-shadow: none; }
+.side-drawer .pomo .cycles i { border-color: var(--muted); background: transparent; }
+.side-drawer .pomo .cycles i.on { background: var(--lilac); border-color: var(--lilac); }
+.side-drawer .pomo .dd-btn, .side-drawer .pomo .mini-select { background: var(--surface); border-color: transparent; color: var(--fg); box-shadow: none; }
+.side-drawer .pomo .sticker.corner { display: none; }
+.side-drawer #prayerWarn:empty { display: none; }
+
+/* The date keeps the header font whatever its language. */
+#date bdi { font-family: inherit; }

@@ -556,6 +556,10 @@ document.addEventListener("error", e => {
   const sp = document.createElement("span"); sp.className = "letter"; sp.textContent = img.dataset.letter || "?"; img.replaceWith(sp);
 }, true);
 document.addEventListener("load", e => { const img = e.target; if (img instanceof HTMLImageElement && img.classList.contains("site-ic") && img.naturalWidth <= 1) img.dispatchEvent(new Event("error")); }, true);
+const pathOf = u => { try { const p = new URL(u).pathname.replace(/\/$/, ""); return p.length > 18 ? p.slice(0, 17) + "…" : p; } catch { return ""; } };
+// Close an open project menu when clicking elsewhere or opening another one.
+document.addEventListener("pointerdown", e => { for (const d of $$("details.proj-pill[open]")) if (!d.contains(e.target)) d.open = false; });
+document.addEventListener("toggle", e => { const d = e.target; if (d.matches?.("details.proj-pill") && d.open) for (const o of $$("details.proj-pill[open]")) if (o !== d) o.open = false; }, true);
 function renderLinks() {
   if (!W().links) return;
   const sp = SP();
@@ -564,9 +568,13 @@ function renderLinks() {
     ? `<form class="link-form" data-form="link"><span class="lf-label">${esc(T("new"))}</span><input type="text" id="linkTitle" placeholder="${esc(T("name"))}" required maxlength="30" aria-label="${esc(T("name"))}"><input type="text" inputmode="url" id="linkUrl" placeholder="${esc(T("address_ph"))}" required aria-label="URL"><button class="lf-btn go">${esc(T("add"))}</button><button type="button" class="lf-btn" data-act="link-add" aria-label="${esc(T("cancel"))}">✕</button></form>`
     : sp.links.length < 14 ? `<button class="link-tile add-tile" data-act="link-add">+ ${sp.links.length ? "" : esc(T("add_shortcut"))}</button>` : "";
   const pins = sp.projects.filter(p => p.pinned).map(p => `
-    <details class="proj-pill" data-color="${esc(p.color)}"><summary><span class="dot"></span>${esc(p.name)}<span aria-hidden="true">▾</span></summary>
-      <div class="pop">${p.links.length ? p.links.map(l => `<a href="${esc(l.url)}" data-proj="${esc(p.id)}">${iconFor(l.url, l.label)}<span>${esc(l.label)}</span></a>`).join("") : `<span class="muted">${esc(T("no_links"))}</span>`}
-      <button class="btn small" data-act="proj-edit" data-id="${esc(p.id)}">${esc(T("edit"))}</button></div></details>`).join("");
+    <details class="proj-pill" data-color="${esc(p.color)}"><summary><span class="dot"></span>${esc(p.name)}${p.links.length ? `<small>${esc(digits(p.links.length))}</small>` : ""}<svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <div class="pop">
+        <div class="pop-head"><span class="dot"></span><b>${esc(p.name)}</b>${p.links.length > 1 ? `<button class="btn small" data-act="proj-open-all" data-id="${esc(p.id)}">${ICON.open} ${esc(T("open_all"))}</button>` : ""}</div>
+        ${p.desc ? `<p class="pop-desc">${esc(p.desc)}</p>` : ""}
+        <div class="pop-links">${p.links.length ? p.links.map(l => `<a href="${esc(l.url)}" data-proj="${esc(p.id)}" title="${esc(l.url)}">${iconFor(l.url, l.label)}<span><b>${esc(l.label)}</b><small dir="ltr">${esc(host(l.url) + pathOf(l.url))}</small></span></a>`).join("") : `<span class="muted pop-empty">${esc(T("no_links"))}</span>`}</div>
+        <div class="pop-foot"><button class="btn small ghost" data-act="proj-addlink" data-id="${esc(p.id)}">${esc(T("add_link"))}</button><button class="btn small" data-act="proj-edit" data-id="${esc(p.id)}">${ICON.edit} ${esc(T("edit"))}</button></div>
+      </div></details>`).join("");
   $("#links").innerHTML = tiles + add + (pins ? `<span class="links-sep" aria-hidden="true"></span>${pins}` : "");
 }
 
@@ -1145,6 +1153,7 @@ const A = {
   "shot-open": el => openShot(el.dataset.id),
   zoom: el => el.closest(".lb-frame").classList.toggle("zoomed"),
   "note-del": el => { if (!confirm(T("delete_note_q"))) return; const id = el.dataset.id; notes = notes.filter(n => n.id !== id); saveNotes(); store.remove(`shot:${id}`); renderSubbar(); renderJournal(); },
+  "proj-addlink": el => { openProject(el.dataset.id); setTimeout(() => { $("#lrows")?.insertAdjacentHTML("beforeend", linkRow()); $$("#lrows .l-label").at(-1)?.focus(); }, 40); },
   "proj-new": () => openProject(""), "proj-edit": el => openProject(el.dataset.id),
   "proj-pin": el => { const p = SP().projects.find(x => x.id === el.dataset.id); if (p) { p.pinned = !p.pinned; save(); renderProjects(); } },
   "proj-del": el => { const p = SP().projects.find(x => x.id === el.dataset.id); if (!p || !confirm(T("delete_project_q", { name: p.name }))) return; SP().projects = SP().projects.filter(x => x.id !== p.id); save(); closeOverlay(); renderSubbar(); renderView(); },
