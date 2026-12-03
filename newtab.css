@@ -2228,3 +2228,11 @@ button.wring.sm .wring-in { display: flex; flex-direction: row; align-items: cen
 :root[dir="rtl"] .jdh-nav .nav.fwd svg { transform: none; }
 .jk[data-k="note"][aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .jcompose.k-note { border-inline-start-color: var(--ink); }
+/* layers: menus and popovers sit above the water/stretch tabs; dialogs above both */
+.body-dock { z-index: 15; }
+.proj-pill .pop { z-index: 49; }
+/* the timer ring's text scales with the ring, so it never spills out of the circle */
+.ring { container-type: size; }
+.ring .center { padding: 0 18cqw; }
+.ring .center .time { font-size: 21cqw !important; line-height: 1; }
+.ring .center .lbl { display: block; font-size: clamp(8.5px, 6.6cqw, 13px); line-height: 1.2; margin-top: 3cqw; white-space: normal; overflow-wrap: anywhere; text-transform: none; }
