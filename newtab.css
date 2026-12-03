@@ -906,3 +906,29 @@ body.zen .tb-main { grid-template-columns: auto minmax(0, 1fr) auto; grid-templa
 body.zen .tb-big { width: 100px; height: 100px; }
 body.zen .tb-big b { font-size: 28px; }
 body.zen .tb-text { text-align: start; font-size: 18px; }
+
+/* ---------- timer: a tab docked to the screen edge, vertically centered ---------- */
+.side-drawer, .side-drawer.right, .side-drawer.left { top: 50%; bottom: auto; translate: 0 -50%; }
+.side-drawer.right { right: 0; left: auto; transform-origin: right center; }
+.side-drawer.left { left: 0; right: auto; transform-origin: left center; }
+.side-drawer.right:not(.open) { border-radius: 16px 0 0 16px; }
+.side-drawer.left:not(.open) { border-radius: 0 16px 16px 0; }
+.side-drawer:not(.open) { box-shadow: 0 6px 20px rgba(0,0,0,.22); }
+.side-drawer.open.right { right: 14px; }
+.side-drawer.open.left { left: 14px; }
+.island-mini, :root[dir="rtl"] .island-mini { height: 48px; padding: 0 12px 0 8px; gap: 9px; }
+.side-drawer.left .island-mini { flex-direction: row-reverse; padding: 0 8px 0 12px; }
+.im-ring { width: 32px; height: 32px; }
+.im-ring svg:first-child { width: 32px; height: 32px; }
+.im-ic { inset: 8px; width: 16px; height: 16px; }
+.im-txt { align-items: center; overflow: hidden; max-width: 90px; transition: max-width .3s var(--spring), opacity .2s var(--ease); }
+.im-txt b { font-size: 15px; }
+.im-txt small { font-size: 10.5px; }
+/* idle: just the icon; the mode and length slide out on hover or focus */
+.side-drawer.idle:not(.open) .im-txt { max-width: 0; opacity: 0; }
+.side-drawer.idle:not(.open) .island-mini { padding-inline: 8px; gap: 0; }
+.side-drawer.idle:not(.open):hover .im-txt, .side-drawer.idle:not(.open) .island-mini:focus-visible .im-txt { max-width: 90px; opacity: 1; }
+.side-drawer.idle:not(.open):hover .island-mini { gap: 9px; padding-inline: 8px 12px; }
+.side-drawer.idle .im-ring .b { stroke-dashoffset: 0 !important; opacity: .35; }
+.side-drawer.paused .im-ring .b { stroke: #f2b84b; }
+@media (max-width: 700px) { .side-drawer.open.right, .side-drawer.open.left { right: 8px; left: 8px; width: auto; } }

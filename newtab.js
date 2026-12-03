@@ -516,7 +516,10 @@ function updatePomoLive() {
     im.textContent = mmss(left);
     $("#imMode").textContent = ({ focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode] || "") + (st === "paused" ? ` · ${T("paused")}` : "");
     const C = 2 * Math.PI * 15; $("#imBar").style.strokeDasharray = C; $("#imBar").style.strokeDashoffset = String(C * (left / total));
-    d.classList.toggle("running", st === "running"); d.classList.toggle("paused", st === "paused"); d.classList.toggle("on-break", pomo.mode !== "focus");
+    d.classList.toggle("running", st === "running"); d.classList.toggle("paused", st === "paused"); d.classList.toggle("on-break", pomo.mode !== "focus"); d.classList.toggle("idle", st === "idle");
+    // Idle: the mode and its length. Running or paused: the time left.
+    if (st === "idle") { im.textContent = digits(`${minutesFor(pomo.mode)}`); $("#imMode").textContent = `${({ focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode] || "")} · ${T("min_short")}`; }
+    $("#islandMini").title = `${T("card_pomo")} · ${$("#imMode").textContent} ${im.textContent}`;
   }
   const tb = $("#timerBadge"); if (tb) { const run = pomo.status === "running" || pomo.status === "paused"; tb.hidden = !run; if (run) tb.textContent = mmss(left); $("#timerBtn").classList.toggle("running", pomo.status === "running"); }
   const bar = $("#ringBar"); if (bar) bar.setAttribute("stroke-dashoffset", String(CIRC * (1 - Math.min(1, left / total))));
