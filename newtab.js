@@ -135,7 +135,10 @@ const countText = ms => { const m = Math.max(0, Math.ceil(ms / 60000)); return m
 const lang2 = () => ({ en: "en", fr: "fr", ar: "ar" }[S().lang] || "en");
 const numSys = () => (S().digits === "arab" ? "arab" : "latn");
 const locale = () => `${lang2()}-u-nu-${numSys()}`;
-const hijri = d => { try { return new Intl.DateTimeFormat(`${lang2()}-u-ca-islamic-umalqura-nu-${numSys()}`, { day: "numeric", month: "long", year: "numeric" }).format(d); } catch { return ""; } };
+// The date line can use its own language (some prefer an English or French date on an Arabic page).
+const dateLang = () => (["en", "fr", "ar"].includes(S().dateLang) ? S().dateLang : lang2());
+const dateLocale = () => `${dateLang()}-u-nu-${numSys()}`;
+const hijri = d => { try { return new Intl.DateTimeFormat(`${dateLang()}-u-ca-islamic-umalqura-nu-${numSys()}`, { day: "numeric", month: "long", year: "numeric" }).format(d); } catch { return ""; } };
 const dayNum = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5);
 const arNum = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
 const TINT = { fajr: "blue", dhuhr: "yellow", asr: "mint", maghrib: "coral", isha: "lilac" };
@@ -256,9 +259,10 @@ document.addEventListener("drop", e => {
 function renderTop() {
   const now = new Date(), name = S().name.trim(), h = now.getHours();
   const g = T(h < 5 ? "greet_night" : h < 12 ? "greet_morning" : h < 18 ? "greet_afternoon" : "greet_evening");
-  const greg = now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }), hj = hijri(now);
-  const wd = now.toLocaleDateString(locale(), { weekday: "long" });
-  $("#date").textContent = { greg, hijri: hj ? `${wd} · ${hj}` : greg, hijri_first: hj ? `${wd} · ${hj} · ${now.toLocaleDateString(locale(), { day: "numeric", month: "long" })}` : greg }[S().dateShow] || (hj ? `${greg} · ${hj}` : greg);
+  const dl = dateLocale(), greg = now.toLocaleDateString(dl, { weekday: "long", day: "numeric", month: "long" }), hj = hijri(now);
+  const wd = now.toLocaleDateString(dl, { weekday: "long" });
+  $("#date").textContent = { greg, hijri: hj ? `${wd} · ${hj}` : greg, hijri_first: hj ? `${wd} · ${hj} · ${now.toLocaleDateString(dl, { day: "numeric", month: "long" })}` : greg }[S().dateShow] || (hj ? `${greg} · ${hj}` : greg);
+  { const el = $("#date"), txt = el.textContent, b = document.createElement("bdi"); b.lang = dateLang(); b.dir = dateLang() === "ar" ? "rtl" : "ltr"; b.textContent = txt; el.replaceChildren(b); }
   $("#greet").textContent = `${g}${name ? (S().lang === "ar" ? " يا " : ", ") + name : ""}`;
   $("#q").placeholder = T("search_ph"); $("#q").setAttribute("aria-label", T("search_ph"));
   for (const [id, k] of [["timerBtn", "card_pomo"], ["zenBtn", "focus_mode"], ["themeBtn", "theme"], ["settingsBtn", "settings"]]) { $("#" + id).setAttribute("aria-label", T(k)); $("#" + id).title = T(k); }
@@ -948,6 +952,7 @@ function openSettings(focus) {
         <div class="form-row">
           <label class="field">${esc(T("digits"))}<select data-set="digits">${opt("latn", s.digits, "123 · 12:30")}${opt("arab", s.digits, "١٢٣ · ١٢:٣٠")}</select></label>
           <label class="field">${esc(T("date_show"))}<select data-set="dateShow">${["both", "hijri_first", "greg", "hijri"].map(v => opt(v, s.dateShow, T("ds_" + v))).join("")}</select></label>
+          <label class="field">${esc(T("date_lang"))}<select data-set="dateLang">${opt("auto", s.dateLang, T("dl_auto"))}${opt("en", s.dateLang, "English")}${opt("fr", s.dateLang, "Français")}${opt("ar", s.dateLang, "العربية")}</select></label>
         </div>
       </div>
       <div class="section"><h3>${esc(T("your_data"))}</h3>

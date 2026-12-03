@@ -294,3 +294,7 @@ Object.assign(MZ_I18N.ar, { timer_place: "مؤقت التركيز", timer_drawer
 Object.assign(MZ_I18N.en, { timer_side: "Timer opens on the", side_right: "Right", side_left: "Left" });
 Object.assign(MZ_I18N.fr, { timer_side: "Le minuteur s'ouvre à", side_right: "Droite", side_left: "Gauche" });
 Object.assign(MZ_I18N.ar, { timer_side: "يفتح المؤقت من", side_right: "اليمين", side_left: "اليسار" });
+
+Object.assign(MZ_I18N.en, { date_lang: "Date language", dl_auto: "Same as the page" });
+Object.assign(MZ_I18N.fr, { date_lang: "Langue de la date", dl_auto: "Comme la page" });
+Object.assign(MZ_I18N.ar, { date_lang: "لغة التاريخ", dl_auto: "مثل لغة الصفحة" });
