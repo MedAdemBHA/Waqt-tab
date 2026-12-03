@@ -242,3 +242,7 @@ Object.assign(MZ_I18N.ar, {
 Object.assign(MZ_I18N.en, { test_notif: "Test notification", test_notif_sent: "Sent. You should see it and hear the athan now.", test_notif_ext: "Works in Chrome only", notif_off: "Chrome notifications are off. Turn them on in macOS System Settings → Notifications → Google Chrome." });
 Object.assign(MZ_I18N.fr, { test_notif: "Tester la notification", test_notif_sent: "Envoyée. Vous devriez la voir et entendre l'adhan.", test_notif_ext: "Fonctionne seulement dans Chrome", notif_off: "Les notifications de Chrome sont désactivées. Activez-les dans Réglages Système → Notifications → Google Chrome." });
 Object.assign(MZ_I18N.ar, { test_notif: "جرّب الإشعار", test_notif_sent: "تم الإرسال. يجب أن ترى الإشعار وتسمع الأذان الآن.", test_notif_ext: "يعمل في كروم فقط", notif_off: "إشعارات كروم متوقفة. فعّلها من إعدادات النظام ← الإشعارات ← Google Chrome." });
+
+Object.assign(MZ_I18N.en, { digits: "Numbers", date_show: "Date", ds_both: "Gregorian · Hijri", ds_hijri_first: "Hijri first", ds_greg: "Gregorian only", ds_hijri: "Hijri only" });
+Object.assign(MZ_I18N.fr, { digits: "Chiffres", date_show: "Date", ds_both: "Grégorien · Hégire", ds_hijri_first: "Hégire d'abord", ds_greg: "Grégorien seul", ds_hijri: "Hégire seul" });
+Object.assign(MZ_I18N.ar, { digits: "الأرقام", date_show: "التاريخ", ds_both: "ميلادي · هجري", ds_hijri_first: "الهجري أولًا", ds_greg: "ميلادي فقط", ds_hijri: "هجري فقط" });

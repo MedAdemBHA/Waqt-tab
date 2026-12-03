@@ -98,8 +98,11 @@ const flash = (sel, cls) => { const el = typeof sel === "string" ? $(sel) : sel;
 let fresh = "";
 
 // ---------- time & prayer ----------
-const fmt = d => (S().clock24 ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : `${d.getHours() % 12 || 12}:${pad(d.getMinutes())}`);
-const ampm = d => (S().clock24 ? "" : d.getHours() < 12 ? "AM" : "PM");
+// Numbers can be Western (123) or Arabic-Indic (١٢٣); the 12-hour mark follows the language.
+const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+const digits = str => (S().digits === "arab" ? String(str).replace(/\d/g, n => AR_DIGITS[n]) : String(str));
+const fmt = d => digits(S().clock24 ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : `${d.getHours() % 12 || 12}:${pad(d.getMinutes())}`);
+const ampm = d => (S().clock24 ? "" : ({ ar: ["ص", "م"], fr: ["mat.", "soir"] }[S().lang] || ["AM", "PM"])[d.getHours() < 12 ? 0 : 1]);
 const prayerDay = (d = new Date()) => P.compute(d, Number(S().lat), Number(S().lng), S().method, Number(S().asr) || 1, S().offsets);
 const pName = k => { const p = P.PRAYERS.find(x => x[0] === k); return S().lang === "ar" ? p[2] : p[1]; };
 function nextPrayer(now = new Date()) {
@@ -109,8 +112,10 @@ function nextPrayer(now = new Date()) {
   return { key: "fajr", at: prayerDay(tm).fajr, times: t, tomorrow: true };
 }
 const countText = ms => { const m = Math.max(0, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${pad(m % 60)}m` : `${m} min`; };
-const locale = () => ({ en: "en", fr: "fr", ar: "ar" }[S().lang] || "en");
-const hijri = d => { try { return new Intl.DateTimeFormat(`${locale()}-u-ca-islamic-umalqura`, { day: "numeric", month: "long", year: "numeric" }).format(d); } catch { return ""; } };
+const lang2 = () => ({ en: "en", fr: "fr", ar: "ar" }[S().lang] || "en");
+const numSys = () => (S().digits === "arab" ? "arab" : "latn");
+const locale = () => `${lang2()}-u-nu-${numSys()}`;
+const hijri = d => { try { return new Intl.DateTimeFormat(`${lang2()}-u-ca-islamic-umalqura-nu-${numSys()}`, { day: "numeric", month: "long", year: "numeric" }).format(d); } catch { return ""; } };
 const dayNum = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5);
 const arNum = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
 const TINT = { fajr: "blue", dhuhr: "yellow", asr: "mint", maghrib: "coral", isha: "lilac" };
@@ -146,7 +151,9 @@ function applyLayout() {
 function renderTop() {
   const now = new Date(), name = S().name.trim(), h = now.getHours();
   const g = T(h < 5 ? "greet_night" : h < 12 ? "greet_morning" : h < 18 ? "greet_afternoon" : "greet_evening");
-  $("#date").textContent = `${now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })} · ${hijri(now)}`;
+  const greg = now.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }), hj = hijri(now);
+  const wd = now.toLocaleDateString(locale(), { weekday: "long" });
+  $("#date").textContent = { greg, hijri: hj ? `${wd} · ${hj}` : greg, hijri_first: hj ? `${wd} · ${hj} · ${now.toLocaleDateString(locale(), { day: "numeric", month: "long" })}` : greg }[S().dateShow] || (hj ? `${greg} · ${hj}` : greg);
   $("#greet").textContent = `${g}${name ? (S().lang === "ar" ? " يا " : ", ") + name : ""}`;
   $("#q").placeholder = T("search_ph"); $("#q").setAttribute("aria-label", T("search_ph"));
   for (const [id, k] of [["zenBtn", "focus_mode"], ["themeBtn", "theme"], ["settingsBtn", "settings"]]) { $("#" + id).setAttribute("aria-label", T(k)); $("#" + id).title = T(k); }
@@ -792,6 +799,10 @@ function openSettings(focus) {
         <div class="form-row">
           <label class="field">${esc(T("theme_label"))}<select data-set="theme">${opt("auto", s.theme, T("theme_auto"))}${opt("light", s.theme, T("theme_light"))}${opt("dark", s.theme, T("theme_dark"))}</select></label>
           <label class="field">${esc(T("clock"))}<select data-set="clock24">${opt("true", s.clock24, T("h24"))}${opt("false", s.clock24, T("h12"))}</select></label>
+        </div>
+        <div class="form-row">
+          <label class="field">${esc(T("digits"))}<select data-set="digits">${opt("latn", s.digits, "123 · 12:30")}${opt("arab", s.digits, "١٢٣ · ١٢:٣٠")}</select></label>
+          <label class="field">${esc(T("date_show"))}<select data-set="dateShow">${["both", "hijri_first", "greg", "hijri"].map(v => opt(v, s.dateShow, T("ds_" + v))).join("")}</select></label>
         </div>
       </div>
       <div class="section"><h3>${esc(T("your_data"))}</h3>

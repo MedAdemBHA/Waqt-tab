@@ -6,7 +6,7 @@
       setup: false, name: "", city: "Tunis", lat: 36.8065, lng: 10.1815, method: "tunisia", asr: 1,
       offsets: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 }, alertMin: 10, prayerAlerts: true, pauseForPrayer: true,
       focus: 25, short: 5, long: 15, longEvery: 4, autoStart: true,
-      inspiration: "quran", translation: "en.sahih", reciter: "ar.alafasy", theme: "auto", clock24: true, zen: false, lang: "en",
+      inspiration: "quran", translation: "en.sahih", reciter: "ar.alafasy", theme: "auto", clock24: true, digits: "latn", dateShow: "both", zen: false, lang: "en",
       space: "personal", view: "today",
       wird: { on: true, goal: 10, remindAt: "21:00", days: 40 },
       sound: { volume: 0.8, ambient: "off" },
