@@ -715,10 +715,12 @@ function bodyState() {
   const dueW = now >= nextW && (d.water || 0) < (Number(s.waterGoal) || 8);
   // a due reminder opens for 30 s, then folds back to a pulsing tab
   const peek = (k, due) => { if (!due) { delete bodyDueAt[k]; return false; } bodyDueAt[k] ||= now; return now - bodyDueAt[k] < 30000; };
-  return { water: d.water || 0, stretch: d.stretch || 0, goal: Number(s.waterGoal) || 8, inS: Math.max(0, Math.ceil((nextS - now) / 60000)), dueS, dueW, peekS: peek("s", dueS), peekW: peek("w", dueW) };
+  return { water: d.water || 0, stretch: d.stretch || 0, goal: Number(s.waterGoal) || 8, inS: Math.max(0, Math.ceil((nextS - now) / 60000)), quiet: (d => d.getHours() === 7 && d.getMinutes() === 0 && nextS - now > 3600000)(new Date(nextS)), nextS, dueS, dueW, peekS: peek("s", dueS), peekW: peek("w", dueW) };
 }
 const BD_GLASS = p => `<svg class="bd-glass" viewBox="0 0 28 36" aria-hidden="true"><defs><clipPath id="bdCup"><path d="M4 3h20l-2.6 29a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1.8z"/></clipPath></defs><g clip-path="url(#bdCup)"><rect x="0" y="${(34 - 31 * p).toFixed(1)}" width="28" height="36" fill="#5ab8ff"/><path d="M0 ${(34 - 31 * p).toFixed(1)}q3.5-2 7 0t7 0 7 0 7 0v2H0z" fill="#9bd5ff"/></g><path d="M4 3h20l-2.6 29a2 2 0 0 1-2 1.8H8.6a2 2 0 0 1-2-1.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
 const BD_STRETCH = `<svg class="bd-man" viewBox="0 0 32 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="9" r="3.4"/><path d="M16 13v10M16 15l-8-10M16 15l8-10M16 23l-5 10M16 23l5 10"/></svg>`;
+// 45 -> "45m", 95 -> "1h 35m" (unit in the page language)
+const bdDur = m => m >= 60 ? `${digits(Math.floor(m / 60))}${T("bd_h")}${m % 60 ? ` ${digits(m % 60)}${T("bd_m")}` : ""}` : `${digits(m)}${T("bd_m")}`;
 function renderBody(force) {
   let d = $("#bodyDock");
   if (!mz || !W().body) { if (d) d.hidden = true; return; }
@@ -741,11 +743,11 @@ function renderBody(force) {
     </section>
     <section class="bd-tab stretch ${st.dueS ? "due" : ""} ${st.peekS ? "peek" : ""}">
       <button class="bd-face" data-act="bd-stretch" title="${esc(T("bd_stand"))}" aria-label="${esc(T("bd_stretch"))} · ${esc(T("bd_done"))}">
-        ${BD_STRETCH}<b><bdi>${st.dueS ? "!" : `${digits(st.inS)}${T("bd_m")}`}</bdi></b>
+        ${BD_STRETCH}<b dir="ltr">${st.dueS ? "!" : st.quiet ? `🌙<br>${fmt(new Date(st.nextS))}` : bdDur(st.inS)}</b>
       </button>
       <div class="bd-panel" dir="${S().lang === "ar" ? "rtl" : "ltr"}">
         <strong>${esc(st.dueS ? T("bd_stand") : T("bd_stretch"))}</strong>
-        <span>${esc(st.dueS ? T("bd_stand_sub") : T("bd_stretch_in", { m: digits(st.inS) }))} · ${esc(T("bd_stretch_n", { n: digits(st.stretch) }))}</span>
+        <span>${esc(st.dueS ? T("bd_stand_sub") : st.quiet ? T("bd_rest", { t: fmt(new Date(st.nextS)) }) : T("bd_stretch_in", { m: bdDur(st.inS) }))} · ${esc(T("bd_stretch_n", { n: digits(st.stretch) }))}</span>
         <div class="bd-acts"><button class="bd-btn main" data-act="bd-stretch">✓ ${esc(T("bd_done"))}</button>${st.dueS ? `<button class="bd-btn" data-act="bd-snooze" data-k="stretch">${esc(T("bd_snooze"))}</button>` : ""}</div>
       </div>
     </section>`;
