@@ -372,3 +372,7 @@ Object.assign(MZ_I18N.ar, { snd_lofi: "🎧 لوفاي للمذاكرة", snd_pi
 Object.assign(MZ_I18N.en, { look: "Look", jr_title: "Time of day", snd_nature: "Nature", snd_music: "Music", snd_note: "Plays during focus, and goes quiet for the athan and Quran." });
 Object.assign(MZ_I18N.fr, { look: "Apparence", jr_title: "Moment de la journée", snd_nature: "Nature", snd_music: "Musique", snd_note: "Joue pendant la concentration, et se tait pour l'adhan et le Coran." });
 Object.assign(MZ_I18N.ar, { look: "المظهر", jr_title: "وقت اليوم", snd_nature: "طبيعة", snd_music: "موسيقى", snd_note: "يعمل أثناء التركيز، ويصمت عند الأذان والقرآن." });
+
+Object.assign(MZ_I18N.en, { page_bg: "Page background", page_bg_scene: "Painted landscape", page_bg_plain: "Plain" });
+Object.assign(MZ_I18N.fr, { page_bg: "Fond de page", page_bg_scene: "Paysage peint", page_bg_plain: "Uni" });
+Object.assign(MZ_I18N.ar, { page_bg: "خلفية الصفحة", page_bg_scene: "منظر طبيعي مرسوم", page_bg_plain: "سادة" });

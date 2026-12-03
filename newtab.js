@@ -165,6 +165,7 @@ const addDays = (key, n) => { const [y, m, d] = key.split("-").map(Number); retu
 function applyTheme() {
   const t = S().theme;
   if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  document.documentElement.classList.toggle("scene-bg", S().pageBg !== "plain");
   const b = $("#themeBtn"); if (b) { if (b.dataset.t && b.dataset.t !== (t || "auto")) flash(b, "spin"); b.dataset.t = t || "auto"; }
 }
 function applyLang() {
@@ -1415,6 +1416,9 @@ function openSettings(focus) {
           <label class="field">${esc(T("clock"))}<select data-set="clock24">${opt("true", s.clock24, T("h24"))}${opt("false", s.clock24, T("h12"))}</select></label>
         </div>
         <div class="form-row">
+          <label class="field">${esc(T("page_bg"))}<select data-set="pageBg">${opt("scene", s.pageBg, T("page_bg_scene"))}${opt("plain", s.pageBg, T("page_bg_plain"))}</select></label>
+        </div>
+        <div class="form-row">
           <label class="field">${esc(T("digits"))}<select data-set="digits">${opt("latn", s.digits, "123 · 12:30")}${opt("arab", s.digits, "١٢٣ · ١٢:٣٠")}</select></label>
           <label class="field">${esc(T("date_show"))}<select data-set="dateShow">${["both", "hijri_first", "greg", "hijri"].map(v => opt(v, s.dateShow, T("ds_" + v))).join("")}</select></label>
           <label class="field">${esc(T("date_lang"))}<select data-set="dateLang">${opt("auto", s.dateLang, T("dl_auto"))}${opt("en", s.dateLang, "English")}${opt("fr", s.dateLang, "Français")}${opt("ar", s.dateLang, "العربية")}</select></label>
@@ -1442,7 +1446,7 @@ function settingChanged(key, raw) {
   else if (typeof MZ_DEFAULTS.settings[key] === "boolean") s[key] = !!raw;
   else s[key] = String(raw).slice(0, 60);
   if (key === "city") { const c = P.CITIES.find(c => c[0] === raw); if (c) { s.lat = c[1]; s.lng = c[2]; s.method = c[3]; if ($("#sLat")) { $("#sLat").value = c[1]; $("#sLng").value = c[2]; $("#sMethod").value = c[3]; } } }
-  if (key === "theme") applyTheme();
+  if (key === "theme" || key === "pageBg") applyTheme();
   if (key === "timerDock") { timerDrawer(false); applyLayout(); }
   if (key === "siteIcons") { renderAll(); if (S().view !== "today") renderView(); }
   save(); send({ type: "settings-changed" });

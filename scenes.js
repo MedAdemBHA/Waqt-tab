@@ -434,7 +434,7 @@
   let last = performance.now(), lastDraw = 0;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   function draw(cv, o) {
-    const where = cv.dataset.where || "card", k = where === "fs" ? 0.5 : 0.6;
+    const where = cv.dataset.where || "card", k = where === "card" ? 0.6 : 0.5;
     const cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !ch) return;
     const w = Math.max(80, Math.min(900, Math.round(cw * k))), h = Math.max(60, Math.round(w * ch / cw));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
@@ -443,7 +443,7 @@
     c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
     const th = cv.dataset.th, scene = SC[th === "journey" ? o.view : th] || SC.day;
     scene(c, Riso.D, Riso.t);
-    if (o.rain || th === "ocean") rain(c, Riso.t, o.rain ? 1 : 0.7);
+    if ((o.rain && where !== "page") || th === "ocean") rain(c, Riso.t, o.rain ? 1 : 0.7);
     c.setTransform(1, 0, 0, 1, 0, 0); dither(c, w, h);
   }
   function frame(now) {
@@ -458,9 +458,13 @@
     if (moving && now - lastDraw < 1000 / 24) return;
     let drew = false;
     for (const cv of cvs) {
-      if (!cv.offsetParent && cv.dataset.where !== "fs") continue;
-      const key = `${cv.dataset.th}|${o.view}|${o.rain}|${cv.clientWidth}x${cv.clientHeight}`;
-      if (!moving && keys.get(cv) === key) continue;
+      if (!cv.getClientRects().length || getComputedStyle(cv).visibility === "hidden") continue;
+      // The page backdrop stays still (it only repaints when the hour's scene or the size changes),
+      // and rests while the full-screen timer covers it.
+      const page = cv.dataset.where === "page";
+      if (page && document.getElementById("fsTimer")) continue;
+      const key = `${cv.dataset.th}|${o.view}|${page ? "" : o.rain}|${cv.clientWidth}x${cv.clientHeight}`;
+      if ((!moving || page) && keys.get(cv) === key) continue;
       keys.set(cv, key); draw(cv, o); drew = true;
     }
     if (drew) lastDraw = now;
