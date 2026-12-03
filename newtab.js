@@ -839,7 +839,7 @@ function renderFs() {
       <div class="fs-meta">${fsCycles(every, filled)}<span class="fs-det">${esc(pomoDetails())}</span></div>
     </div>
     <footer class="fs-bottom">
-      <div class="fs-lvl">${mascot(lv)}<div><b>${esc(T("lvl_" + lv))}</b><span><span id="fsFocus">🍅 ${esc(hm(todayFocus()))}</span> · ${esc(T("fs_sessions", { n: digits(today.sessions || 0) }))}</span>${LVL[lv + 1] ? `<i class="fs-lvlbar" style="--p:${Math.round((todayFocus() - LVL[lv].at) / (LVL[lv + 1].at - LVL[lv].at) * 100)}%" title="${esc(T("lvl_next", { t: hm(LVL[lv + 1].at - todayFocus()) }))}"></i>` : ""}</div></div>
+      <div class="fs-lvl">${mascot(lv)}<div><b>${esc(T("lvl_" + lv))}</b><span><span id="fsFocus">🍅 ${esc(hm(todayFocus()))}</span> · ${esc(T("fs_sessions", { n: digits(today.sessions || 0) }))}</span>${LVL[lv + 1] ? `<em class="fs-lvlrow"><i class="fs-lvlbar" style="--p:${Math.max(4, Math.min(100, Math.round((todayFocus() - LVL[lv].at) / (LVL[lv + 1].at - LVL[lv].at) * 100)))}%"></i><small title="${esc(T("lvl_next", { t: hm(LVL[lv + 1].at - todayFocus()) }))}">${esc(T("lvl_left", { t: hm(LVL[lv + 1].at - todayFocus()) }))}</small></em>` : ""}</div></div>
       <div class="fs-sound">${fsPop === "snd" ? soundPanel() : ""}<button class="fs-pill fs-sndbtn ${running && pomo.mode === "focus" && (S().sound.ambient || "off") !== "off" ? "on" : ""}" data-act="fs-pop" data-p="snd" aria-expanded="${fsPop === "snd"}" title="${esc(T("focus_sound"))}"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span>${esc(T("snd_" + (S().sound.ambient || "off")))}</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>${soundRow("fsVol")}</div>
     </footer>`);
   if (fsPop === "look") paintLook();

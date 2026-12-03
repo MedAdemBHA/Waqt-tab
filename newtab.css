@@ -1554,3 +1554,13 @@ html.scene-bg {
 html.scene-bg[data-theme="dark"] .page-bg canvas { filter: brightness(.5) saturate(.85); opacity: .85; }
 @media (prefers-color-scheme: dark) { html.scene-bg:not([data-theme="light"]) .page-bg canvas { filter: brightness(.5) saturate(.85); opacity: .85; } }
 body.zen .page-bg { display: none; }
+
+/* full-screen level chip: logical padding, a clear track, and what the bar means */
+.fs-lvl { padding-block: 7px; padding-inline: 8px 20px; gap: 12px; }
+.fs-lvl > div { min-width: 190px; gap: 1px; }
+.fs-lvl b { white-space: nowrap; line-height: 1.25; }
+.fs-lvlrow { display: flex; align-items: center; gap: 8px; margin-top: 7px; font-style: normal; }
+.fs-lvlrow .fs-lvlbar { flex: 1; margin: 0; height: 6px; background: rgba(255,255,255,.22); position: relative; }
+.fs-lvlrow .fs-lvlbar::before { position: absolute; inset-block: 0; inset-inline-start: 0; background: linear-gradient(90deg, #8b7cf6, #ff7a3d); }
+:root[dir="rtl"] .fs-lvlrow .fs-lvlbar::before, [dir="rtl"] .fs-lvlrow .fs-lvlbar::before { background: linear-gradient(270deg, #8b7cf6, #ff7a3d); }
+.fs-lvlrow small { font: 600 11.5px var(--f-body); color: var(--mut); white-space: nowrap; }

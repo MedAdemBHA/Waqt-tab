@@ -328,7 +328,7 @@ Object.assign(MZ_I18N.fr, { hr_short: "h", lvl_up: "Niveau supérieur !", lvl_n:
   lvl_4: "Mode moine", lvl_4_s: "Trois heures. Calme et profond.",
   lvl_5: "Va toucher l'herbe", lvl_5_s: "Plus de 4 h. Bois de l'eau, étire-toi, sors un peu." });
 Object.assign(MZ_I18N.ar, { hr_short: "س", lvl_up: "ارتقيت مستوى!", lvl_n: "المستوى {n}", lvl_next: "بقي {t} للمستوى التالي",
-  lvl_0: "الدماغ قيد التشغيل…", lvl_0_s: "جلسة واحدة لتوقظه.",
+  lvl_0: "الدماغ يستيقظ", lvl_0_s: "جلسة واحدة لتوقظه.",
   lvl_1: "في المود", lvl_1_s: "أول جلسة تمّت. بدأت السلسلة.",
   lvl_2: "الأخ يطبخ 🔥", lvl_2_s: "ساعة كاملة. حافظ على الحماس.",
   lvl_3: "وضع الوحش", lvl_3_s: "ساعتان. لا أحد يوقفك الآن.",
@@ -376,3 +376,7 @@ Object.assign(MZ_I18N.ar, { look: "المظهر", jr_title: "وقت اليوم",
 Object.assign(MZ_I18N.en, { page_bg: "Page background", page_bg_scene: "Painted landscape", page_bg_plain: "Plain" });
 Object.assign(MZ_I18N.fr, { page_bg: "Fond de page", page_bg_scene: "Paysage peint", page_bg_plain: "Uni" });
 Object.assign(MZ_I18N.ar, { page_bg: "خلفية الصفحة", page_bg_scene: "منظر طبيعي مرسوم", page_bg_plain: "سادة" });
+
+Object.assign(MZ_I18N.en, { lvl_left: "{t} to go" });
+Object.assign(MZ_I18N.fr, { lvl_left: "encore {t}" });
+Object.assign(MZ_I18N.ar, { lvl_left: "بقي {t}" });
