@@ -1688,7 +1688,7 @@ html.scene-bg .page-bg canvas { opacity: .72; }
 html.photo-bg body { background: transparent; }
 html.photo-bg .page-bg { display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: center / cover no-repeat; -webkit-mask-image: none; mask-image: none; }
 html.photo-bg .page-bg canvas { display: none; }
-html.photo-bg .page-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 78%, transparent), color-mix(in srgb, var(--bg) 25%, transparent) 40%, transparent 70%); }
+html.photo-bg .page-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 82%, transparent), color-mix(in srgb, var(--bg) 40%, transparent) 38%, color-mix(in srgb, var(--bg) 10%, transparent) 70%); }
 html.photo-bg[data-theme="dark"] .page-bg { filter: brightness(.55); }
 @media (prefers-color-scheme: dark) { html.photo-bg:not([data-theme="light"]) .page-bg { filter: brightness(.55); } }
 

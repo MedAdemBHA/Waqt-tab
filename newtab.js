@@ -661,23 +661,25 @@ function pickPhoto(forPage) {
 }
 function loadPhoto() { if (fsPhoto !== null) return; fsPhoto = ""; store.get(["fsPhoto"]).then(o => { const v = String(o.fsPhoto || ""); fsPhoto = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) ? v : ""; renderFs(); renderPomo(); applyPageBg(); }); }
 // Home background: a painted scene (one that follows the time of day, or a fixed one), your own photo, or plain paper.
-const PAGE_BGS = ["journey", "dawn", "day", "golden", "dusk", "night", "midnight", "aurora", "sunset", "forest", "ocean", "stars", "paper", "photo", "plain"];
+// Real nature photos (Pexels licence, free to use), bundled in photos/ with small thumbnails in photos/thumbs/.
+const PAGE_PHOTOS = ["lake", "forest", "dunes", "ocean", "hills", "milkyway", "sunrise", "snow"];
+const PAGE_BGS = ["journey", ...PAGE_PHOTOS.map(p => "ph_" + p), "dawn", "day", "golden", "dusk", "night", "midnight", "aurora", "sunset", "forest", "ocean", "stars", "paper", "photo", "plain"];
 const pageBg = () => { const v = S().pageBg; return v === "scene" || !PAGE_BGS.includes(v) ? "journey" : v; };
-const pageBgName = v => v === "journey" ? T("page_bg_auto") : v === "plain" ? T("page_bg_plain") : JR_VIEWS.includes(v) ? T("jr_" + v) : T("fst_" + v);
+const pageBgName = v => v.startsWith("ph_") ? T(v) : v === "journey" ? T("page_bg_auto") : v === "plain" ? T("page_bg_plain") : JR_VIEWS.includes(v) ? T("jr_" + v) : T("fst_" + v);
 function applyPageBg() {
   const v = pageBg(), root = document.documentElement, photo = v === "photo";
   if (photo && fsPhoto === null) loadPhoto();
-  const has = photo && !!fsPhoto;
-  root.classList.toggle("scene-bg", v !== "plain" && !photo);
+  const bundled = v.startsWith("ph_"), has = (photo && !!fsPhoto) || bundled;
+  root.classList.toggle("scene-bg", v !== "plain" && !photo && !bundled);
   root.classList.toggle("photo-bg", has);
   const box = $(".page-bg"), cv = $(".page-bg canvas");
-  if (cv && !photo) cv.dataset.th = v;
-  if (box) box.style.backgroundImage = has ? `url("${fsPhoto}")` : "";
+  if (cv && !photo && !bundled) cv.dataset.th = v;
+  if (box) box.style.backgroundImage = bundled ? `url("photos/${v.slice(3)}.jpg")` : has ? `url("${fsPhoto}")` : "";
 }
 function bgPicker() {
   const cur = pageBg();
   return `<div class="bg-grid" role="radiogroup" aria-label="${esc(T("page_bg"))}">${PAGE_BGS.map(v => `<button type="button" class="bg-th" role="radio" data-act="page-bg-set" data-v="${v}" aria-checked="${v === cur}">${
-    v === "plain" ? `<span class="bg-plain"></span>` : v === "photo" ? `<span class="look-ph bg-ph" ${fsPhoto ? `style="background-image:url(&quot;${fsPhoto}&quot;)"` : ""}>${fsPhoto ? "" : SVG_IMG}</span>` : `<canvas class="bg-cv" data-look="${v}" data-where="page"></canvas>`
+    v.startsWith("ph_") ? `<span class="bg-ph" style="background-image:url(&quot;photos/thumbs/${v.slice(3)}.jpg&quot;)"></span>` : v === "plain" ? `<span class="bg-plain"></span>` : v === "photo" ? `<span class="look-ph bg-ph" ${fsPhoto ? `style="background-image:url(&quot;${fsPhoto}&quot;)"` : ""}>${fsPhoto ? "" : SVG_IMG}</span>` : `<canvas class="bg-cv" data-look="${v}" data-where="page"></canvas>`
   }<span>${esc(pageBgName(v))}</span></button>`).join("")}</div>${cur === "photo" ? `<button type="button" class="btn small" data-act="page-photo">${SVG_IMG} ${esc(T("photo_change"))}</button>` : ""}`;
 }
 function refreshBgPicker() { const w = $(".bg-wrap"); if (!w) return; w.innerHTML = bgPicker(); paintBgPicker(); }
