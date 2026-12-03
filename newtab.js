@@ -62,7 +62,17 @@ const RECITERS = [["ar.alafasy", "Mishary Alafasy", 128], ["ar.husary", "Mahmoud
 const RECITER_AR = {"ar.alafasy": "مشاري العفاسي", "ar.husary": "محمود خليل الحصري", "ar.minshawi": "محمد صديق المنشاوي", "ar.abdulbasitmurattal": "عبد الباسط عبد الصمد", "ar.mahermuaiqly": "ماهر المعيقلي", "ar.abdurrahmaansudais": "عبد الرحمن السديس", "ar.saoodshuraym": "سعود الشريم", "ar.hudhaify": "علي الحذيفي", "ar.muhammadayyoub": "محمد أيوب", "ar.ahmedajamy": "أحمد العجمي", "ar.shaatree": "أبو بكر الشاطري", "ar.abdullahbasfar": "عبد الله بصفر", "ar.hanirifai": "هاني الرفاعي", "ar.muhammadjibreel": "محمد جبريل"};
 const reciterName = (id, name) => (S().lang === "ar" && RECITER_AR[id]) || name;
 // Hours and minutes in the page language: 1h 05m · 1 h 05 · ١ س ٠٥ د
-const hm = min => { const h = Math.floor(min / 60), m = min % 60; return digits(S().lang === "ar" ? `${h} س ${pad(m)} د` : S().lang === "fr" ? `${h} h ${pad(m)}` : `${h}h ${pad(m)}m`); };
+const hm = min => {
+  min = Math.max(0, Math.round(min)); const h = Math.floor(min / 60), m = min % 60, l = S().lang;
+  const hs = l === "ar" ? `${h} س` : `${h}h`, ms = l === "ar" ? `${m} د` : l === "fr" ? `${m} min` : `${m}m`;
+  return digits(!h ? ms : !m ? hs : `${hs} ${ms}`);
+};
+// Today's focus minutes, counting the session that's running right now.
+function todayFocus() {
+  const done = stats[mzDayKey()]?.focusMin || 0;
+  if (pomo.mode !== "focus" || pomo.status === "idle") return done;
+  return done + Math.max(0, Math.floor((minutesFor("focus") * 60000 - pomoLeft()) / 60000));
+}
 
 const CARDS = ["hero", "verse", "athkar", "wird", "pomo", "today", "yt"];
 function cleanLayout(l) {
@@ -529,14 +539,20 @@ function soundRow(id) {
     <button class="icon-btn small music-btn" data-act="music-toggle" aria-pressed="${!!$("#musicDock.open")}" title="${esc(T("music"))}" aria-label="${esc(T("music"))}">${SVG_MUSIC}</button>
   </div>`;
 }
-let tickCtx = null;
+let tickCtx = null, tickBuf = null, tickLast = -1;
 function tickSound(left) {
+  const sec = Math.ceil(left / 1000); if (sec === tickLast) return; tickLast = sec;
   try {
     tickCtx ||= new (window.AudioContext || window.webkitAudioContext)(); if (tickCtx.state === "suspended") tickCtx.resume();
-    const c = tickCtx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(), v = Number(S().sound.volume ?? 0.8);
-    o.type = "triangle"; o.frequency.value = Math.ceil(left / 1000) % 2 ? 1650 : 1250; f.type = "highpass"; f.frequency.value = 900;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09 * v, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
-    o.connect(f).connect(g).connect(c.destination); o.start(t); o.stop(t + 0.06);
+    const c = tickCtx, t = c.currentTime + 0.01, v = Number(S().sound.volume ?? 0.8), tock = sec % 2 === 0;
+    if (!tickBuf) { const n = Math.floor(c.sampleRate * 0.025); tickBuf = c.createBuffer(1, n, c.sampleRate); const d = tickBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6); }
+    const src = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = tickBuf; bp.type = "bandpass"; bp.frequency.value = tock ? 1900 : 2600; bp.Q.value = 7; g.gain.value = 0.55 * v;
+    src.connect(bp).connect(g).connect(c.destination); src.start(t);
+    const o = c.createOscillator(), og = c.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(tock ? 480 : 620, t); o.frequency.exponentialRampToValueAtTime(180, t + 0.035);
+    og.gain.setValueAtTime(0.05 * v, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(og).connect(c.destination); o.start(t); o.stop(t + 0.06);
   } catch {}
 }
 let volT;
@@ -704,7 +720,7 @@ function renderFs() {
   const el = $("#fsTimer"); if (!el) return;
   const running = pomo.status === "running", paused = pomo.status === "paused", today = stats[mzDayKey()] || { focusMin: 0, sessions: 0 };
   const label = { focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode], th = FS_THEMES.includes(S().fsTheme) ? S().fsTheme : "midnight";
-  const every = Number(S().longEvery) || 4, filled = pomo.cycle % every, lv = lvlOf(today.focusMin);
+  const every = Number(S().longEvery) || 4, filled = pomo.cycle % every, lv = lvlOf(todayFocus());
   el.dataset.mode = pomo.mode === "focus" ? "focus" : "break"; el.dataset.fst = th; el.dataset.amb = S().sound.ambient || "off"; el.classList.toggle("running", running);
   const ticks = Array.from({ length: 60 }, (_, i) => { const a = (i * 6 + 90) * Math.PI / 180, r1 = i % 5 ? 151 : 147, r2 = 157; return `<line class="tk" data-i="${i}" x1="${160 + r1 * Math.sin(a)}" y1="${160 - r1 * Math.cos(a)}" x2="${160 + r2 * Math.sin(a)}" y2="${160 - r2 * Math.cos(a)}"/>`; }).join("");
   if (th === "photo") loadPhoto();
@@ -732,7 +748,7 @@ function renderFs() {
       </div>
     </div>
     <footer class="fs-bottom">
-      <div class="fs-lvl">${mascot(lv)}<div><b>${esc(T("lvl_" + lv))}</b><span>🍅 ${esc(hm(today.focusMin))} · ${esc(T("fs_sessions", { n: digits(today.sessions || 0) }))}</span></div></div>
+      <div class="fs-lvl">${mascot(lv)}<div><b>${esc(T("lvl_" + lv))}</b><span><span id="fsFocus">🍅 ${esc(hm(todayFocus()))}</span> · ${esc(T("fs_sessions", { n: digits(today.sessions || 0) }))}</span></div></div>
       <div class="fs-sound"><select class="mini-select fs-amb-pick" data-amb-pick="1" aria-label="${esc(T("focus_sound"))}">${["off", "rain", "waves", "brown"].map(v => `<option value="${v}" ${S().sound.ambient === v ? "selected" : ""}>${esc(T("snd_" + v))}</option>`).join("")}</select>${soundRow("fsVol")}</div>
     </footer>`);
   updateFs();
@@ -781,7 +797,7 @@ function renderLevel(min) {
   const i = lvlOf(min), next = LVL[i + 1], pct = next ? Math.round((min - LVL[i].at) / (next.at - LVL[i].at) * 100) : 100;
   if (lastLvl >= 0 && i > lastLvl) setTimeout(() => celebrate(`${T("lvl_up")} ${T("lvl_" + i)}`, T("lvl_" + i + "_s"), i), 600);
   lastLvl = i;
-  return `<div class="pomo-lvl lv${i}">${mascot(i)}<div class="lvl-txt"><small>${esc(T("lvl_n", { n: digits(i) }))} · ${esc(hm(min))}</small><b>${esc(T("lvl_" + i))}</b><span>${esc(T("lvl_" + i + "_s"))}</span>
+  return `<div class="pomo-lvl lv${i}">${mascot(i)}<div class="lvl-txt"><small>${esc(T("lvl_n", { n: digits(i) }))} · <span class="lvl-min">${esc(hm(min))}</span></small><b>${esc(T("lvl_" + i))}</b><span>${esc(T("lvl_" + i + "_s"))}</span>
     ${next ? `<i class="lvl-bar" style="--p:${pct}%" title="${esc(T("lvl_next", { t: hm(next.at - min) }))}"></i>` : ""}</div></div>`;
 }
 function renderPomo() {
@@ -798,7 +814,7 @@ function renderPomo() {
     ${running ? `<span class="sticker s-yellow tilt corner">${esc(pomo.mode === "focus" ? T("focus") : T("brk"))}</span>` : ""}
     <div class="card-head">
       <div class="seg" role="group" aria-label="${esc(T("timer_mode"))}">${[["focus", T("focus")], ["short", T("brk")], ["long", T("long")]].map(([m, l]) => `<button data-act="pomo-mode" data-mode="${m}" aria-pressed="${pomo.mode === m}">${esc(l)}</button>`).join("")}</div>
-      <span class="row" style="gap:6px"><span class="pill" title="${esc(T("focus_today"))}">🍅 ${hm(today.focusMin)}</span>${inDrawer ? "" : `<button class="icon-btn small" data-act="pomo-theme" aria-label="${esc(T("fs_theme"))}: ${esc(T("fst_" + th))}" title="${esc(T("fs_theme"))}: ${esc(T("fst_" + th))}">${SVG_PALETTE}</button>`}<button class="icon-btn small fs-btn" data-act="fs-open" aria-label="${esc(T("fs_open"))}" title="${esc(T("fs_open"))} (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></span>
+      <span class="row" style="gap:6px"><span class="pill" id="focusPill" title="${esc(T("focus_today"))}">🍅 ${hm(todayFocus())}</span>${inDrawer ? "" : `<button class="icon-btn small" data-act="pomo-theme" aria-label="${esc(T("fs_theme"))}: ${esc(T("fst_" + th))}" title="${esc(T("fs_theme"))}: ${esc(T("fst_" + th))}">${SVG_PALETTE}</button>`}<button class="icon-btn small fs-btn" data-act="fs-open" aria-label="${esc(T("fs_open"))}" title="${esc(T("fs_open"))} (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></span>
     </div>
     <p class="pomo-det">${esc(pomoDetails())}</p>
     <div class="pomo-body">
@@ -822,14 +838,23 @@ function renderPomo() {
     </div>
     ${soundRow("sndVol")}
     ${pomo.mode === "focus" && pomo.status === "idle" ? `<div class="pomo-lens" role="group" aria-label="${esc(T("focus"))}">${[25, 50, 60, 120].map(m => `<button data-act="pomo-len" data-m="${m}" aria-pressed="${Number(s.focus) === m}">${esc(m >= 60 ? digits(m / 60) + " " + T("hr_short") : digits(m) + " " + T("min_short"))}</button>`).join("")}</div>` : ""}
-    ${renderLevel(today.focusMin)}
+    ${renderLevel(todayFocus())}
     <div id="prayerWarn"></div>`;
   const pc = $("#pomo"); pc.dataset.amb = s.sound.ambient || "off"; pc.dataset.mode = pomo.mode === "focus" ? "focus" : "break"; pc.classList.toggle("running", running);
   updatePomoLive();
 }
+let shownFocus = -1;
 function updatePomoLive() {
   const left = pomoLeft(), total = minutesFor(pomo.mode) * 60000;
   updateFs();
+  const fm = todayFocus();
+  if (fm !== shownFocus) {
+    const lvlChanged = shownFocus >= 0 && lvlOf(fm) !== lvlOf(shownFocus); shownFocus = fm;
+    if (lvlChanged && document.activeElement?.id !== "pomoTask") { renderPomo(); renderFs(); return; }
+    const txt = "🍅 " + hm(fm);
+    for (const id of ["focusPill", "fsFocus"]) { const e = document.getElementById(id); if (e) e.textContent = txt; }
+    $$(".lvl-min").forEach(e => e.textContent = hm(fm));
+  }
   const t = $("#pomoTime"); if (t) t.textContent = mmss(left);
   const im = $("#imTime"); if (im) {
     const st = pomo.status, d = $("#timerDrawer");

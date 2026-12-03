@@ -1301,3 +1301,20 @@ body:has(#fsTimer) .music-dock { bottom: 96px; }
 .side-drawer.open { width: min(400px, calc(100vw - 32px)); }
 .side-drawer .pomo .ring, .side-drawer .pomo .ring svg { width: 230px; height: 230px; }
 .side-drawer .pomo .ring .time { font-size: 50px; }
+
+/* focus view: keep the details, fit the card */
+body.zen .pomo-sound, body.zen .pomo-det { display: flex; }
+body.zen .pomo-det { display: block; font-size: 12px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.zen #pomo.scened { min-height: 0; gap: 10px; }
+body.zen #pomo.scened .ring, body.zen #pomo.scened .ring svg { width: 138px; height: 138px; }
+body.zen #pomo.scened .ring::after { inset: 18px; }
+body.zen #pomo.scened .ring .time { font-size: 30px; }
+body.zen .pomo-sound .vol { padding-block: 4px; }
+body.zen #pomo > * { flex-shrink: 0; }
+body.zen #pomo.scened .ring, body.zen #pomo.scened .ring svg { width: 124px; height: 124px; }
+body.zen #pomo.scened .ring .time { font-size: 27px; }
+body.zen #pomo .pomo-body { gap: 12px; }
+body.zen #pomo .pomo-side { gap: 8px; }
+body.zen #pomo #pomoTask { padding-block: 7px; }
+body.zen #pomo .bigplay { width: 46px; height: 46px; }
+@media (max-height: 1000px) { body.zen #pomo .pomo-side > #pomoTask, body.zen #pomo > .sticker { display: none; } body.zen #pomo.scened .ring, body.zen #pomo.scened .ring svg { width: 112px; height: 112px; } body.zen #pomo.scened .ring::after { inset: 15px; } body.zen #pomo.scened .ring .time { font-size: 24px; } }
