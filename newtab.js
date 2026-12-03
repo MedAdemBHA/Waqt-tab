@@ -729,7 +729,7 @@ function sandFace(label, paused, every, filled) {
         <linearGradient id="sgPost" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5A341E"/><stop offset=".45" stop-color="#A36C46"/><stop offset="1" stop-color="#4A2A17"/></linearGradient>
         <linearGradient id="sgSand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F1D392"/><stop offset="1" stop-color="#C99446"/></linearGradient>
         <linearGradient id="sgGlass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset=".25" stop-color="#fff" stop-opacity=".06"/><stop offset=".75" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".22"/></linearGradient>
-        <pattern id="sgGrain" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".55" fill="#8A5A22" opacity=".45"/><circle cx="3" cy="2.6" r=".45" fill="#FFF3D0" opacity=".5"/></pattern>
+        <pattern id="sgGrain" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".5" fill="#A8742E" opacity=".22"/><circle cx="3" cy="2.6" r=".4" fill="#FFF3D0" opacity=".3"/></pattern>
       </defs>
       <ellipse cx="100" cy="296" rx="92" ry="4" fill="rgba(0,0,0,.25)"/>
       <rect x="16" y="20" width="9" height="262" rx="3" fill="url(#sgPost)"/><rect x="175" y="20" width="9" height="262" rx="3" fill="url(#sgPost)"/>

@@ -1455,3 +1455,12 @@ body.zen #pomo .bigplay { width: 46px; height: 46px; }
 @keyframes sg-fall { from { transform: translateY(0); opacity: 1; } to { transform: translateY(var(--fall, 100px)); opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .fs-sand .grain { animation: none; } }
 .fs-sand #sandTop, .fs-sand #sandTop2, .fs-sand #sandBot, .fs-sand #sandBot2 { transition: d 1s linear; }
+/* no frosted blur: the clock sits straight on the scene */
+.fs-timer .fs-flipwrap, .fs-timer .fs-sandwrap { background: none; backdrop-filter: none; padding: 0; border-radius: 0; }
+.fs-timer .fs-ring::before, .fs-timer.riso .fs-ring::before { backdrop-filter: none; }
+.fs-timer .fs-meta, .fs-timer.riso .fs-top button, .fs-timer.riso .fs-bottom .fs-lvl, .fs-timer.riso .fs-bottom .fs-sound > *, .fs-timer.riso .fs-modes { backdrop-filter: none; }
+.fs-timer .fs-meta { background: color-mix(in srgb, var(--disc, rgba(14,17,52,.5)) 100%, transparent); }
+.fs-sandinfo #fsTime, .fs-sandinfo .fs-lbl, .fs-flipwrap .fs-lbl, .fs-sandinfo .fs-task, .fs-flipwrap .fs-task { text-shadow: 0 2px 4px var(--disc, rgba(0,0,0,.4)), 0 0 24px var(--disc, rgba(0,0,0,.4)); }
+.fs-sandinfo #fsTime { font-size: min(11vh, 8vw); }
+.fs-sand { height: min(38vh, 44vw); }
+.fs-flip { --fh: min(20vh, 12vw); }
