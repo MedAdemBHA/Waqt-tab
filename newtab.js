@@ -88,6 +88,7 @@ function normalize(m) {
   m = m || structuredClone(D);
   m.settings = { ...D.settings, ...(m.settings || {}) };
   // 1.3: Arabic pages read the Arabic tafsir instead of the English translation (once).
+  if (!m.settings.jrV) { m.settings.fsTheme = "journey"; m.settings.jrV = 1; }
   if (!m.settings.trV) { if (m.settings.lang === "ar" && m.settings.translation === "en.sahih") m.settings.translation = "ar.muyassar"; m.settings.trV = 1; }
   m.settings.widgets = { ...D.settings.widgets, ...(m.settings.widgets || {}) };
   m.settings.wird = { ...D.settings.wird, ...(m.settings.wird || {}) };
@@ -594,7 +595,90 @@ function musicDock(open) {
 let fsPhoto = null; // the person's own photo for the "photo" theme, kept in local storage
 const SVG_IMG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-5 4 4 2.5-2.5L20 17"/></svg>';
 const SVG_PALETTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.9 1.8-1.8 0-1.3-1.1-1.6-1.1-2.7 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/></svg>';
-function fsScene(th) {
+
+// ---------- "Journey": a grainy risograph view from a train window ----------
+// The scenery follows the time of day (dawn, day, golden hour, dusk, night), rain shows when the rain sound is on,
+// and the train only moves while the timer runs.
+(function makeGrain() {
+  try {
+    const c = document.createElement("canvas"); c.width = c.height = 180;
+    const x = c.getContext("2d"), d = x.createImageData(180, 180);
+    for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = Math.random() < .55 ? 46 : 0; }
+    x.putImageData(d, 0, 0); document.documentElement.style.setProperty("--grain", `url(${c.toDataURL()})`);
+  } catch {}
+})();
+const JR_VIEWS = ["dawn", "day", "golden", "dusk", "night"];
+function journeyView(now = new Date()) {
+  const pick = S().jrView; if (JR_VIEWS.includes(pick)) return pick;
+  let t = null; try { t = prayerDay(now); } catch {}
+  const at = (k, d) => (t?.[k] instanceof Date ? t[k].getHours() + t[k].getMinutes() / 60 : d);
+  const h = now.getHours() + now.getMinutes() / 60, fajr = at("fajr", 5), sunrise = at("sunrise", 6.5), asr = at("asr", 15.5), maghrib = at("maghrib", 18), isha = at("isha", 19.5);
+  if (h >= fajr && h < sunrise + 1) return "dawn";
+  if (h >= sunrise + 1 && h < asr) return "day";
+  if (h >= asr && h < maghrib) return "golden";
+  if (h >= maghrib && h < isha + .5) return "dusk";
+  return "night";
+}
+const sceneKey = th => th === "photo" ? "photo" + (fsPhoto || "").length : th === "journey" ? `journey-${journeyView()}-${S().sound.ambient === "rain" ? "rain" : ""}` : th;
+function journeyScene(where) {
+  const view = journeyView(), rain = S().sound.ambient === "rain";
+  let seed = 11 + JR_VIEWS.indexOf(view);
+  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, f = n => n.toFixed(1), pick = a => a[Math.floor(r() * a.length)];
+  const loop = (c, dur) => `<g class="lay" style="animation-duration:${dur}s"><g>${c}</g><g transform="translate(1600 0)">${c}</g></g>`;
+  const ridge = (y, amp, step, color) => {
+    const n = Math.round(1600 / step), hs = Array.from({ length: n }, () => y - r() * amp); hs.push(hs[0]);
+    return `<path d="M0 900V${f(hs[0])}${hs.map((h, i) => `L${i * step} ${f(h)}`).join("")}V900Z" fill="${color}"/>`;
+  };
+  const softRidge = (y, amp, step, color) => {
+    const n = Math.round(1600 / step), hs = Array.from({ length: n }, () => y - r() * amp); hs.push(hs[0]);
+    let d = `M0 900V${f(hs[0])}`; for (let i = 1; i <= n; i++) d += `Q${f((i - .5) * step)} ${f(Math.min(hs[i - 1], hs[i]) - amp * .35)} ${i * step} ${f(hs[i])}`;
+    return `<path d="${d}V900Z" fill="${color}"/>`;
+  };
+  const fieldRow = (y, h, n, cols) => { let c = "", x = 0; while (x < 1600) { const w = Math.min(1600 / n * (.55 + r() * .9), 1600 - x); c += `<rect x="${f(x)}" y="${y}" width="${f(w + 1)}" height="${h}" fill="${pick(cols)}"/>`; x += w; } return c + `<rect y="${y}" width="1600" height="2" fill="rgba(43,58,140,.22)"/>`; };
+  const trees = (y, n, cols, size) => Array.from({ length: n }, () => { const x = r() * 1600, s2 = size * (.7 + r() * .6), c = pick(cols); return `<rect x="${f(x - 2)}" y="${f(y - s2 * .6)}" width="4" height="${f(s2 * .6)}" fill="#2B3A8C"/><ellipse cx="${f(x)}" cy="${f(y - s2 * .9)}" rx="${f(s2 * .55)}" ry="${f(s2 * .6)}" fill="${c}"/>`; }).join("");
+  const poles = (top, color) => `<g class="jr-poles"><path d="M196 900V${top}h8V900Z M996 900V${top}h8V900Z M170 ${top + 18}h60v6h-60z M970 ${top + 18}h60v6h-60z" fill="${color}"/><path d="M175 ${top + 22}Q600 ${top + 90} 975 ${top + 22} M225 ${top + 22}Q600 ${top + 96} 1025 ${top + 22} M975 ${top + 22}Q1400 ${top + 90} 1775 ${top + 22} M1025 ${top + 22}Q1400 ${top + 96} 1825 ${top + 22}" fill="none" stroke="${color}" stroke-width="2"/></g>`;
+  const sky = (a, b) => `<defs><linearGradient id="jrsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="1600" height="900" fill="url(#jrsky)"/>`;
+  const stars = n => Array.from({ length: n }, () => `<circle class="st" cx="${f(r() * 1600)}" cy="${f(r() * 420)}" r="${f(.8 + r() * 1.6)}" fill="#F6E7C8" style="animation-delay:-${f(r() * 5)}s"/>`).join("");
+  let body = "";
+  if (view === "dawn") {
+    body = sky("#9FB4D6", "#F6C9A0") + `<g class="rays" style="transform-origin:820px 600px">${Array.from({ length: 14 }, (_, i) => { const a = i * 360 / 14 * Math.PI / 180, b = a + .1; return `<path d="M820 600L${f(820 + 1400 * Math.cos(a))} ${f(600 + 1400 * Math.sin(a))}L${f(820 + 1400 * Math.cos(b))} ${f(600 + 1400 * Math.sin(b))}Z" fill="#FBEBC8" opacity=".35"/>`; }).join("")}</g>
+      <circle cx="820" cy="600" r="80" fill="#F6D26B"/>`
+      + loop(softRidge(560, 120, 200, "#C9B6CF"), 260) + `<rect y="520" width="1600" height="60" fill="#F3E3D3" opacity=".45"/>`
+      + loop(softRidge(640, 110, 160, "#B9A6C4"), 150) + `<rect y="610" width="1600" height="50" fill="#F3E3D3" opacity=".4"/>`
+      + loop(softRidge(730, 90, 130, "#8E86B5"), 80) + loop(softRidge(820, 70, 110, "#5D5C9C"), 40) + loop(poles(330, "#2B3A8C"), 9);
+  } else if (view === "day" || view === "golden") {
+    const g = view === "golden";
+    const cols = g ? ["#F6D26B", "#F2A541", "#E9C46A", "#8DB255", "#D9893A"] : ["#F2C14E", "#8DB255", "#6E9A4A", "#3E9A92", "#E9C46A"];
+    body = sky(g ? "#F2A541" : "#9FB4D6", g ? "#F7DDA0" : "#EFE3CF") + (g ? `<circle cx="560" cy="430" r="190" fill="#F8E08E" opacity=".55"/><circle cx="560" cy="430" r="120" fill="#FBE7A6"/>` : `<circle cx="1180" cy="200" r="70" fill="#F6D26B"/>`)
+      + `<g class="clouds">${loop(`<g fill="#FBF3E6" opacity=".85"><ellipse cx="300" cy="170" rx="110" ry="26"/><ellipse cx="340" cy="152" rx="60" ry="26"/><ellipse cx="1100" cy="120" rx="90" ry="20"/><ellipse cx="1130" cy="106" rx="50" ry="20"/></g>`, 300)}</g>`
+      + loop(softRidge(560, 70, 220, g ? "#B9A6C4" : "#B9A6C4"), 220) + loop(softRidge(590, 40, 160, g ? "#9E8FB8" : "#9FB4D6"), 140)
+      + loop(fieldRow(590, 26, 9, cols), 120) + loop(trees(600, 9, ["#3E9A92", "#2F7A74"], 34) + fieldRow(616, 40, 8, cols), 70)
+      + loop(fieldRow(656, 64, 7, cols), 42) + loop(trees(724, 4, ["#3E9A92", "#2F7A74"], 60) + fieldRow(720, 90, 6, cols), 26) + loop(fieldRow(810, 90, 5, cols), 15)
+      + loop(poles(250, "#2B3A8C"), 7);
+  } else if (view === "dusk") {
+    body = sky("#B9A6C4", "#F2A541") + `<circle cx="1000" cy="560" r="110" fill="#F7C97A"/><rect y="560" width="1600" height="340" fill="#2B3A8C"/>`
+      + loop(softRidge(560, 60, 260, "#6F6AA0"), 260)
+      + `<rect y="562" width="1600" height="338" fill="url(#jrsea)"/><defs><linearGradient id="jrsea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3E9A92" stop-opacity=".55"/><stop offset="1" stop-color="#2B3A8C" stop-opacity="0"/></linearGradient></defs>`
+      + `<g class="refl">${Array.from({ length: 10 }, (_, i) => `<rect x="${f(940 + r() * 40 - i * 6)}" y="${580 + i * 26}" width="${f(60 + i * 12 + r() * 40)}" height="4" rx="2" fill="#F7C97A" style="animation-delay:-${f(r() * 3)}s"/>`).join("")}</g>`
+      + loop(Array.from({ length: 40 }, () => `<rect x="${f(r() * 1600)}" y="${f(600 + r() * 300)}" width="${f(20 + r() * 60)}" height="2" fill="#9FB4D6" opacity=".45"/>`).join(""), 30)
+      + `<rect y="840" width="1600" height="60" fill="#1f2a6b"/>` + loop(poles(300, "#1d2766"), 9);
+  } else {
+    const bld = (base, n, col, winCol, lit, hmax) => { let c = "", x = 0; while (x < 1600) { const w = 60 + r() * 90, h = 80 + r() * hmax, y = base - h; c += `<rect x="${f(x)}" y="${f(y)}" width="${f(Math.min(w, 1600 - x) - 6)}" height="${f(h)}" fill="${col}"/>`;
+        for (let yy = y + 14; yy < base - 14; yy += 18) for (let xx = x + 10; xx < x + w - 18; xx += 16) if (r() < lit) c += `<rect class="${r() < .12 ? "tw" : ""}" x="${f(xx)}" y="${f(yy)}" width="7" height="9" fill="${winCol}" style="animation-delay:-${f(r() * 6)}s"/>`;
+        x += w; } return c; };
+    body = sky("#1D2766", "#3B3F8E") + stars(70) + `<circle cx="1260" cy="150" r="42" fill="#F6E7C8"/><circle cx="1278" cy="140" r="38" fill="#1F2A6D"/>`
+      + loop(bld(640, 0, "#3F4593", "#B9A6C4", .18, 200), 200) + loop(bld(700, 0, "#2B3A8C", "#F6D26B", .32, 260), 90)
+      + `<rect y="700" width="1600" height="200" fill="#1D2766"/>` + loop(Array.from({ length: 50 }, () => `<rect x="${f(r() * 1600)}" y="${f(712 + r() * 170)}" width="${f(16 + r() * 50)}" height="3" fill="#F6D26B" opacity="${f(.15 + r() * .35)}"/>`).join(""), 34)
+      + loop(`<circle cx="300" cy="300" r="60" fill="#F6D26B" opacity=".12"/><circle cx="300" cy="300" r="8" fill="#FBE7A6"/><rect x="297" y="300" width="6" height="600" fill="#151d52"/><circle cx="1100" cy="300" r="60" fill="#F6D26B" opacity=".12"/><circle cx="1100" cy="300" r="8" fill="#FBE7A6"/><rect x="1097" y="300" width="6" height="600" fill="#151d52"/>`, 8);
+  }
+  const rainLayer = rain ? `<svg class="fs-scene jr-rain" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="1600" height="900" fill="#2B3A8C" opacity=".22"/>
+      ${Array.from({ length: 70 }, () => { const x = r() * 1600, y = r() * 900, rr = 3 + r() * 7; return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(rr)}" fill="#DCE6F4" opacity=".35"/><circle cx="${f(x - rr * .3)}" cy="${f(y - rr * .3)}" r="${f(rr * .3)}" fill="#fff" opacity=".7"/>`; }).join("")}
+      ${Array.from({ length: 26 }, () => `<path class="drip" d="M${f(r() * 1600)} ${f(r() * 400)}v${f(40 + r() * 80)}" stroke="#DCE6F4" stroke-width="2.5" stroke-linecap="round" opacity=".5" style="animation-delay:-${f(r() * 6)}s;animation-duration:${f(3 + r() * 4)}s"/>`).join("")}</svg>` : "";
+  const glass = where === "fs" ? `<svg class="jr-glass" viewBox="0 0 70 100" aria-hidden="true"><path d="M8 6h54l-6 90H14z" fill="#DCE6F4" opacity=".35"/><path class="water" d="M12 44Q24 40 35 44T58 44L55 94H15z" fill="#9FB4D6" opacity=".8"/><path d="M8 6h54l-6 90H14z" fill="none" stroke="#FBF3E6" stroke-width="2.5"/><path d="M17 14l4 70" stroke="#fff" stroke-width="3" opacity=".6"/></svg>` : "";
+  return `<svg class="fs-scene jr jr-${view}" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${body}</svg>${rainLayer}${glass}<div class="jr-tex"></div>`;
+}
+function fsScene(th, where) {
+  if (th === "journey") return journeyScene(where);
   let seed = 7;
   const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, f = n => n.toFixed(1);
   const svg = (body, cls = "", vb = "0 0 1600 900", par = "xMidYMax slice") => `<svg class="fs-scene ${cls}" viewBox="${vb}" preserveAspectRatio="${par}" aria-hidden="true">${body}</svg>`;
@@ -714,7 +798,7 @@ function fsTimer(open) {
   document.documentElement.requestFullscreen?.().catch(() => {}); // a real full screen when the browser allows it; otherwise it still fills the tab
   el.tabIndex = -1; el.focus({ preventScroll: true });
 }
-const FS_THEMES = ["midnight", "aurora", "sunset", "forest", "ocean", "stars", "paper", "photo"];
+const FS_THEMES = ["journey", "midnight", "aurora", "sunset", "forest", "ocean", "stars", "paper", "photo"];
 const fsTheme = () => (FS_THEMES.includes(S().fsTheme) ? S().fsTheme : "midnight");
 function renderFs() {
   const el = $("#fsTimer"); if (!el) return;
@@ -725,15 +809,16 @@ function renderFs() {
   const ticks = Array.from({ length: 60 }, (_, i) => { const a = (i * 6 + 90) * Math.PI / 180, r1 = i % 5 ? 151 : 147, r2 = 157; return `<line class="tk" data-i="${i}" x1="${160 + r1 * Math.sin(a)}" y1="${160 - r1 * Math.cos(a)}" x2="${160 + r2 * Math.sin(a)}" y2="${160 - r2 * Math.cos(a)}"/>`; }).join("");
   if (th === "photo") loadPhoto();
   // The scene stays put across re-renders so its animations don't restart on every click.
-  const key = th === "photo" ? "photo" + (fsPhoto || "").length : th;
+  const key = sceneKey(th);
   const old = el.querySelector(":scope > .fs-bg");
-  if (!old || old.dataset.k !== key) { old?.remove(); el.insertAdjacentHTML("afterbegin", `<div class="fs-bg" data-k="${esc(key)}" aria-hidden="true"><i></i><i></i><i></i>${fsScene(th)}</div>`); }
+  if (!old || old.dataset.k !== key) { old?.remove(); el.insertAdjacentHTML("afterbegin", `<div class="fs-bg" data-k="${esc(key)}" aria-hidden="true"><i></i><i></i><i></i>${fsScene(th, "fs")}</div>`); }
   [...el.children].forEach(c => { if (!c.classList.contains("fs-bg")) c.remove(); });
   el.insertAdjacentHTML("beforeend", `<div class="fs-amb" aria-hidden="true"></div>
     <header class="fs-top">
       <div class="fs-now"><b id="fsClock"></b><span id="fsNext"></span></div>
       <div class="fs-modes" role="group" aria-label="${esc(T("timer_mode"))}">${[["focus", T("focus")], ["short", T("brk")], ["long", T("long")]].map(([m, l]) => `<button data-act="pomo-mode" data-mode="${m}" aria-pressed="${pomo.mode === m}">${esc(l)}</button>`).join("")}</div>
       <div class="fs-tools"><div class="fs-themes" role="group" aria-label="${esc(T("fs_theme"))}">${FS_THEMES.map(t => `<button class="fst fst-${t}" data-act="fs-theme" data-t="${t}" aria-pressed="${t === th}" title="${esc(T("fst_" + t))}" aria-label="${esc(T("fst_" + t))}">${t === "photo" ? SVG_IMG : ""}</button>`).join("")}${th === "photo" ? `<button class="fst fst-edit" data-act="fs-photo" title="${esc(T("photo_change"))}" aria-label="${esc(T("photo_change"))}">${SVG_IMG}</button>` : ""}</div>
+        ${th === "journey" ? `<button class="fs-view" data-act="jr-view" title="${esc(T("jr_hint"))}">${esc(JR_VIEWS.includes(S().jrView) ? T("jr_" + S().jrView) : `${T("jr_auto")} · ${T("jr_" + journeyView())}`)}</button>` : ""}
         <button class="fs-close" data-act="fs-close" aria-label="${esc(T("close"))}" title="${esc(T("close"))} (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     </header>
     <div class="fs-stage">
@@ -755,6 +840,7 @@ function renderFs() {
 }
 function updateFs() {
   const el = $("#fsTimer"); if (!el) return;
+  if (el.querySelector(":scope > .fs-bg")?.dataset.k !== sceneKey(fsTheme())) return renderFs();
   const left = pomoLeft(), total = minutesFor(pomo.mode) * 60000, now = new Date(), sec = Math.ceil(left / 1000) % 60;
   const t = $("#fsTime"); if (t) t.textContent = digits(mmss(left));
   const b = $("#fsBar"); if (b) b.style.strokeDashoffset = String(FS_C * (left / total));
@@ -808,7 +894,7 @@ function renderPomo() {
   const label = { focus: T("focus"), short: T("brk"), long: T("long_break") }[pomo.mode];
   const pc0 = $("#pomo"), th = fsTheme(), inDrawer = !!pc0.closest(".side-drawer");
   if (th === "photo") loadPhoto();
-  pc0.dataset.fst = th; pc0.classList.toggle("scened", !inDrawer);
+  pc0.dataset.fst = th; pc0.dataset.sk = sceneKey(th); pc0.classList.toggle("scened", !inDrawer);
   pc0.innerHTML = `
     ${inDrawer ? "" : `<div class="pomo-scene" aria-hidden="true">${fsScene(th)}</div>`}
     ${running ? `<span class="sticker s-yellow tilt corner">${esc(pomo.mode === "focus" ? T("focus") : T("brk"))}</span>` : ""}
@@ -845,6 +931,7 @@ function renderPomo() {
 }
 let shownFocus = -1;
 function updatePomoLive() {
+  const pcs = $("#pomo"); if (pcs?.classList.contains("scened") && pcs.dataset.sk !== sceneKey(fsTheme()) && document.activeElement?.id !== "pomoTask") renderPomo();
   const left = pomoLeft(), total = minutesFor(pomo.mode) * 60000;
   updateFs();
   const fm = todayFocus();
@@ -1508,6 +1595,7 @@ const A = {
   "pomo-start": () => send({ type: "pomo-start", task: $("#pomoTask")?.value || "" }),
   "fs-theme": el => { if (el.dataset.t === "photo" && !fsPhoto) { loadPhoto(); setTimeout(() => { if (!fsPhoto) pickPhoto(); else { S().fsTheme = "photo"; save(); renderFs(); renderPomo(); } }, 80); return; } S().fsTheme = el.dataset.t; save(); renderFs(); renderPomo(); },
   "fs-photo": () => pickPhoto(),
+  "jr-view": () => { const list = ["auto", ...JR_VIEWS], i = list.indexOf(S().jrView || "auto"); S().jrView = list[(i + 1) % list.length]; save(); renderFs(); renderPomo(); },
   "pomo-theme": () => { const list = FS_THEMES.filter(t => t !== "photo" || fsPhoto), i = list.indexOf(fsTheme()); S().fsTheme = list[(i + 1) % list.length]; save(); renderPomo(); },
   "tick-toggle": () => { S().sound.tick = !S().sound.tick; save(); if (S().sound.tick) tickSound(1000); renderPomo(); renderFs(); },
   "music-toggle": () => { const d = $("#musicDock"); if (d && !d.classList.contains("min")) d.classList.add("min"); else musicDock(true); },
