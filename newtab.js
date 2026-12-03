@@ -191,6 +191,7 @@ function slotFor(id) {
 function applyLayout() {
   const w = W(), today = S().view === "today" || !!S().zen, L = S().layout;
   document.body.classList.toggle("zen", !!S().zen);
+  requestAnimationFrame(() => zenFit());
   $("#zenBtn").setAttribute("aria-pressed", String(!!S().zen));
   $("#v-today").hidden = !today; $("#v-projects").hidden = today || S().view !== "projects"; $("#v-ideas").hidden = today || S().view !== "ideas"; $("#v-journal").hidden = today || S().view !== "journal";
   $("#links").hidden = !w.links;
@@ -2064,7 +2065,16 @@ function ddShow(sel, btn) {
   });
 }
 document.addEventListener("pointerdown", e => { if (ddOpen && !ddOpen.menu.contains(e.target) && !ddOpen.btn.contains(e.target)) ddClose(); }, true);
-addEventListener("resize", () => ddClose());
+addEventListener("resize", () => { ddClose(); zenFit(); });
+// Focus view: the card grid fills whatever height the header rows leave; on a short window the cards keep
+// their natural height and the page scrolls instead of cutting them off.
+function zenFit() {
+  const c = $(".canvas"); if (!c) return;
+  if (!S().zen) { c.style.minHeight = ""; return; }
+  const top = c.getBoundingClientRect().top + scrollY, pad = parseFloat(getComputedStyle($(".frame")).paddingBottom) || 0;
+  c.style.minHeight = Math.max(0, Math.floor(innerHeight - top - pad)) + "px";
+}
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => zenFit()); [".topbar", ".subbar", ".topline"].forEach(q => $(q) && ro.observe($(q))); }
 document.addEventListener("scroll", e => { if (ddOpen && !ddOpen.menu.contains(e.target)) ddClose(); }, true);
 const fancyAll = root => root.querySelectorAll?.("select").forEach(fancySelect);
 new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === "SELECT") fancySelect(n); else fancyAll(n); } })

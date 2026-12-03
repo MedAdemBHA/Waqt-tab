@@ -1553,7 +1553,7 @@ html.scene-bg {
 }
 html.scene-bg[data-theme="dark"] .page-bg canvas { filter: brightness(.5) saturate(.85); opacity: .85; }
 @media (prefers-color-scheme: dark) { html.scene-bg:not([data-theme="light"]) .page-bg canvas { filter: brightness(.5) saturate(.85); opacity: .85; } }
-body.zen .page-bg { display: none; }
+
 
 /* full-screen level chip: logical padding, a clear track, and what the bar means */
 .fs-lvl { padding-block: 7px; padding-inline: 8px 20px; gap: 12px; }
@@ -1629,4 +1629,45 @@ body.zen .shelf-head { display: none; }
   body.zen .pcell .dot { width: 14px; height: 14px; }
   body.zen .pcell .pname { flex: 1; }
   body.zen .pcell .ptime { flex-basis: 100%; font-size: 16px; }
+}
+
+/* focus view header: spaces, shortcuts, pinned projects and launchers flow as one wrapping line of small chips;
+   the card grid below gets the rest of the window (set in zenFit) */
+body.zen .frame { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 8px 10px; }
+body.zen .frame > .topbar { flex: 1 1 100%; margin-bottom: 4px; }
+body.zen .frame > .view[hidden] { display: none; }
+body.zen #v-today, body.zen .topline { display: contents; }
+body.zen .subbar { flex: 0 0 auto; }
+body.zen .topline > .links-row, body.zen .topline > .mixes { flex: 0 1 auto; gap: 8px; }
+body.zen .canvas { flex: 1 1 100%; margin-top: 6px; }
+body.zen .topline :is(.link-tile > a, .add-tile, .proj-pill > button) { height: 34px; font-size: 13px; padding-inline: 7px 11px; border-radius: 10px; }
+body.zen .topline .add-tile { padding-inline: 10px; }
+body.zen .topline .link-tile img { width: 17px; height: 17px; }
+body.zen .topline .mix-cover { height: 34px; }
+body.zen .topline .mix-emoji { width: 24px; height: 24px; font-size: 15px; }
+body.zen .topline .mix-cover::after { font-size: 13px; }
+body.zen .spaces > * { height: 34px; font-size: 13px; }
+/* the painted background reads through the gaps without fighting the cards */
+html.scene-bg body.zen .page-bg canvas { opacity: .6; }
+/* journal and other light pages: a gentler, lower landscape */
+html.scene-bg .page-bg {
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 16%, rgba(0,0,0,.45) 40%, transparent 66%);
+          mask-image: linear-gradient(to top, #000 0%, #000 16%, rgba(0,0,0,.45) 40%, transparent 66%);
+}
+html.scene-bg .page-bg canvas { opacity: .72; }
+@media (max-height: 820px) {
+  body.zen .frame { padding-block: 10px; row-gap: 8px; }
+  body.zen .topbar h1 { font-size: 26px; }
+  body.zen .hero { padding: 10px 16px; }
+  body.zen .clock { font-size: 52px; }
+  body.zen .pcell { padding: 6px 10px; }
+  body.zen .pcell .ptime { font-size: 15px; }
+}
+@media (max-height: 980px) {
+  body.zen .slot > .card:not(.hero) { padding-block: 14px; }
+  body.zen .canvas { gap: 10px; }
+}
+@media (max-height: 980px) {
+  body.zen .frame { padding-block: 8px 10px; }
+  body.zen .canvas { margin-top: 2px; }
 }
