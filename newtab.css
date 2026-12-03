@@ -1445,3 +1445,13 @@ body.zen #pomo .bigplay { width: 46px; height: 46px; }
 .fs-sandinfo #fsTime { font-size: min(8.5vh, 6.5vw); }
 .fs-flipwrap { gap: 12px; padding: 16px 22px; border-radius: 28px; background: color-mix(in srgb, var(--disc, rgba(20,20,40,.45)) 70%, transparent); }
 .fs-flip { --fh: min(17vh, 10.5vw); }
+
+/* realistic hourglass: wooden frame, clear glass, golden sand */
+.fs-sand { overflow: visible; filter: drop-shadow(0 12px 18px rgba(0,0,0,.28)); }
+.fs-sand #sandStream { opacity: 0; transition: opacity .4s; }
+.fs-sand #sandStream.on { opacity: 1; }
+.fs-sand .grain { fill: #E9C47E; animation: sg-fall .55s linear infinite; }
+#sandStream:not(.on) .grain { animation-play-state: paused; }
+@keyframes sg-fall { from { transform: translateY(0); opacity: 1; } to { transform: translateY(var(--fall, 100px)); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .fs-sand .grain { animation: none; } }
+.fs-sand #sandTop, .fs-sand #sandTop2, .fs-sand #sandBot, .fs-sand #sandBot2 { transition: d 1s linear; }

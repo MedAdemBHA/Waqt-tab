@@ -719,13 +719,32 @@ function flipFace(label, paused, every, filled) {
     <div class="fs-flip" dir="ltr" role="timer" aria-label="${esc(mmss(pomoLeft()))}">${card(0)}${card(1)}<i class="fl-colon"></i>${card(2)}${card(3)}</div>
     ${fsInfo()}</div>`;
 }
-const SAND_GLASS = "M30 22H170C170 84 112 122 106 150C112 178 170 216 170 278H30C30 216 88 178 94 150C88 122 30 84 30 22Z";
+const SAND_GLASS = "M34 24H166C166 84 110 124 104 150C110 176 166 216 166 276H34C34 216 90 176 96 150C90 124 34 84 34 24Z";
 function sandFace(label, paused, every, filled) {
+  const grains = Array.from({ length: 6 }, (_, i) => `<circle class="grain" cx="${99 + (i % 3)}" cy="152" r="1.1" style="animation-delay:-${(i * 0.09).toFixed(2)}s"/>`).join("");
   return `<div class="fs-sandwrap"><svg class="fs-sand" viewBox="0 0 200 300" aria-hidden="true">
-      <defs><clipPath id="sandClip"><path d="${SAND_GLASS}"/></clipPath></defs>
-      <rect class="cap" x="12" y="2" width="176" height="16" rx="5"/><rect class="cap" x="12" y="282" width="176" height="16" rx="5"/>
-      <path class="glass" d="${SAND_GLASS}"/>
-      <g clip-path="url(#sandClip)"><path class="sand" id="sandTop"/><path class="sand" id="sandBot"/><line class="stream" id="sandStream" x1="100" x2="100" y1="146" y2="280"/></g>
+      <defs>
+        <clipPath id="sandClip"><path d="${SAND_GLASS}"/></clipPath>
+        <linearGradient id="sgWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9A6440"/><stop offset=".5" stop-color="#7A4A2C"/><stop offset="1" stop-color="#55311C"/></linearGradient>
+        <linearGradient id="sgPost" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5A341E"/><stop offset=".45" stop-color="#A36C46"/><stop offset="1" stop-color="#4A2A17"/></linearGradient>
+        <linearGradient id="sgSand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F1D392"/><stop offset="1" stop-color="#C99446"/></linearGradient>
+        <linearGradient id="sgGlass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset=".25" stop-color="#fff" stop-opacity=".06"/><stop offset=".75" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".22"/></linearGradient>
+        <pattern id="sgGrain" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".55" fill="#8A5A22" opacity=".45"/><circle cx="3" cy="2.6" r=".45" fill="#FFF3D0" opacity=".5"/></pattern>
+      </defs>
+      <ellipse cx="100" cy="296" rx="92" ry="4" fill="rgba(0,0,0,.25)"/>
+      <rect x="16" y="20" width="9" height="262" rx="3" fill="url(#sgPost)"/><rect x="175" y="20" width="9" height="262" rx="3" fill="url(#sgPost)"/>
+      <path d="${SAND_GLASS}" fill="rgba(255,255,255,.08)"/>
+      <g clip-path="url(#sandClip)">
+        <path id="sandTop" fill="url(#sgSand)"/><path id="sandTop2" fill="url(#sgGrain)"/>
+        <path id="sandBot" fill="url(#sgSand)"/><path id="sandBot2" fill="url(#sgGrain)"/>
+        <g id="sandStream"><line x1="100" x2="100" y1="148" y2="280" id="sandLine" stroke="#D9AE62" stroke-width="1.8"/>${grains}</g>
+      </g>
+      <path d="${SAND_GLASS}" fill="url(#sgGlass)" stroke="rgba(255,255,255,.7)" stroke-width="2.2"/>
+      <path d="M46 34C48 76 76 106 92 132" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+      <path d="M92 170C76 194 50 222 46 262" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M156 40C154 70 140 92 126 112" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2.5" stroke-linecap="round"/>
+      <rect x="6" y="4" width="188" height="20" rx="6" fill="url(#sgWood)"/><rect x="6" y="4" width="188" height="4" rx="2" fill="#fff" opacity=".18"/>
+      <rect x="6" y="276" width="188" height="20" rx="6" fill="url(#sgWood)"/><rect x="6" y="276" width="188" height="4" rx="2" fill="#fff" opacity=".18"/>
     </svg>
     <div class="fs-sandinfo"><small class="fs-lbl">${esc(label)}${paused ? ` · ${esc(T("paused"))}` : ""}</small><b id="fsTime">${esc(digits(mmss(pomoLeft())))}</b>${fsInfo()}</div></div>`;
 }
@@ -739,10 +758,17 @@ function updateFaces(left, total) {
   }
   const top = $("#sandTop");
   if (top) {
-    const k = Math.max(0, Math.min(1, left / total)), y = 150 - 127 * Math.sqrt(k), p = 1 - k, h = 112 * Math.sqrt(p);
-    top.setAttribute("d", k > 0.002 ? `M0 ${y.toFixed(1)}Q100 ${(y + 16 * Math.min(1, p * 4)).toFixed(1)} 200 ${y.toFixed(1)}V152H0Z` : "M0 0Z");
-    $("#sandBot").setAttribute("d", p > 0.002 ? `M0 300V${(282 - h * 0.7).toFixed(1)}Q100 ${(282 - h * 1.35).toFixed(1)} 200 ${(282 - h * 0.7).toFixed(1)}V300Z` : "M0 0Z");
-    const st = $("#sandStream"); st.setAttribute("y2", (282 - h * 1.1).toFixed(1)); st.classList.toggle("on", pomo.status === "running" && k > 0.002);
+    // Sand drains from the top bulb, leaving a little funnel in its surface, and builds a cone below.
+    const k = Math.max(0, Math.min(1, left / total)), p = 1 - k, run = pomo.status === "running" && k > 0.002;
+    const y = 151 - 124 * Math.sqrt(k), dip = Math.min(26, p * 90) * Math.min(1, k * 6), w = 18 + dip * 1.6;
+    const td = k > 0.002 ? `M0 ${y.toFixed(1)}H${(100 - w).toFixed(1)}Q100 ${(y + dip * 1.5).toFixed(1)} ${(100 + w).toFixed(1)} ${y.toFixed(1)}H200V152H0Z` : "M0 0Z";
+    top.setAttribute("d", td); $("#sandTop2").setAttribute("d", td);
+    const h = 118 * Math.sqrt(p), base = 276, sh = h * 0.42;
+    const bd = p > 0.002 ? `M0 300V${(base - sh).toFixed(1)}C55 ${(base - sh - 4).toFixed(1)} 82 ${(base - h).toFixed(1)} 100 ${(base - h).toFixed(1)}C118 ${(base - h).toFixed(1)} 145 ${(base - sh - 4).toFixed(1)} 200 ${(base - sh).toFixed(1)}V300Z` : "M0 0Z";
+    $("#sandBot").setAttribute("d", bd); $("#sandBot2").setAttribute("d", bd);
+    $("#sandLine").setAttribute("y2", (base - h + 2).toFixed(1));
+    $("#sandStream").classList.toggle("on", run);
+    $$("#sandStream .grain").forEach(g => g.style.setProperty("--fall", `${(base - h - 152).toFixed(0)}px`));
   }
 }
 function renderFs() {
