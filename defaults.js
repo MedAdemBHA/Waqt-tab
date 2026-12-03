@@ -59,3 +59,19 @@
   root.MZ_WIRD = { page: 1, log: {}, start: "" };
   root.mzDayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 })(typeof self !== "undefined" ? self : this);
+
+// Water and stretch: when is the next reminder due? Timestamps live in storage ("body"),
+// so opening a new tab never restarts the countdown. A gap of more than 4 h (sleep, away)
+// starts fresh, and nothing rings at night (23:00 to 07:00).
+function mzBodyNext(body, s, kind, now = Date.now()) {
+  const last = kind === "water" ? body.lastWater : body.lastStretch, snooze = kind === "water" ? body.snoozeW : body.snoozeS;
+  const every = (Number(kind === "water" ? s.waterEvery : s.stretchEvery) || (kind === "water" ? 60 : 45)) * 60000;
+  let at = Math.max((last || 0) + every, snooze || 0);
+  const quiet = t => { const d = new Date(t), h = d.getHours(); if (h >= 7 && h < 23) return t; const m = new Date(d); if (h >= 23) m.setDate(m.getDate() + 1); m.setHours(7, 0, 0, 0); return m.getTime(); };
+  return quiet(at);
+}
+function mzBodyFresh(body, now = Date.now()) {
+  let changed = false;
+  for (const k of ["lastWater", "lastStretch"]) if (!body[k] || now - body[k] > 4 * 3600000) { body[k] = now; changed = true; }
+  return changed;
+}

@@ -104,9 +104,25 @@
     amb = { kind, gain, nodes };
   }
   // A soft bell: three rising notes when focus ends, two falling ones when a break ends.
+  function drop(c, t, v, hi = 1500, lo = 420) {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(hi, t); o.frequency.exponentialRampToValueAtTime(lo, t + 0.09); o.frequency.exponentialRampToValueAtTime(lo * 1.9, t + 0.2);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.35);
+  }
   function chime(kind = "focus", volume = 0.8) {
     const c = ac(); c.resume();
     const v = Math.max(0.05, Math.min(1, Number(volume) || 0.8)) * 0.35;
+    // water: one drop for a glass, three falling drops to remind
+    if (kind === "water") { drop(c, c.currentTime + 0.02, v * 1.4); return; }
+    if (kind === "water-remind") { [0, 0.22, 0.5].forEach((d, i) => drop(c, c.currentTime + 0.05 + d, v * 1.3, 1700 - i * 180, 460 - i * 30)); return; }
+    if (kind === "stretch" || kind === "stretch-remind") {
+      const notes = kind === "stretch" ? [659, 880] : [523, 659, 784, 1047];
+      notes.forEach((f, i) => { const t = c.currentTime + 0.05 + i * 0.14, o = c.createOscillator(), g = c.createGain();
+        o.type = "triangle"; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * 0.9, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+        o.connect(g).connect(c.destination); o.start(t); o.stop(t + 1); });
+      return;
+    }
     const notes = kind === "focus" ? [784, 988, 1175] : [988, 784];
     notes.forEach((f, i) => {
       const t = c.currentTime + 0.05 + i * 0.32;

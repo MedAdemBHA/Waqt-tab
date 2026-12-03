@@ -203,6 +203,7 @@ chrome.notifications.onButtonClicked.addListener(async (id, i) => {
     return;
   }
   if (kind === "athkar") { if (i === 0) openAthkar(key); return; }
+  if (kind === "body") return bodyAct(key, i === 1);
   if (kind === "at") {
     stopAthan();
     if (hm === "test") return;
@@ -268,9 +269,39 @@ async function mixAlarm(name) {
     contextMessage: `${m.links.length} tabs, grouped · Waqt`, buttons: [{ title: "Open all" }, { title: "Not now" }], requireInteraction: true,
   });
 }
-async function scheduleAll() { const { mz } = await load(); await schedulePrayers(); await scheduleWird(mz.settings); await scheduleMixes(mz); }
-let schedT;
+async function scheduleAll() { const { mz } = await load(); await schedulePrayers(); await scheduleWird(mz.settings); await scheduleMixes(mz); await scheduleBody(mz.settings); }
+// ---------- water + stretch ----------
+const getBody = async () => (await chrome.storage.local.get("body")).body || {};
+async function scheduleBody(s) {
+  await chrome.alarms.clear("body|water"); await chrome.alarms.clear("body|stretch");
+  if (!s.setup || s.widgets?.body === false) return;
+  const body = await getBody(), now = Date.now();
+  if (mzBodyFresh(body, now)) await chrome.storage.local.set({ body });
+  const goal = Number(s.waterGoal) || 8;
+  if ((body[mzDayKey()]?.water || 0) < goal) await chrome.alarms.create("body|water", { when: Math.max(now + 5000, mzBodyNext(body, s, "water", now)) });
+  await chrome.alarms.create("body|stretch", { when: Math.max(now + 5000, mzBodyNext(body, s, "stretch", now)) });
+}
+async function bodyAlarm(kind) {
+  const { mz } = await load(); const s = mz.settings, body = await getBody(), now = Date.now();
+  if (now < mzBodyNext(body, s, kind, now) - 2000) return scheduleBody(s); // moved on since (drank, stretched, snoozed)
+  const day = body[mzDayKey()] || {}, goal = Number(s.waterGoal) || 8;
+  if (kind === "water" && (day.water || 0) >= goal) return;
+  if (s.sound?.chime !== false) toSound({ type: "chime", kind: kind + "-remind", volume: s.sound?.volume });
+  notify(`body|${kind}`, kind === "water"
+    ? { title: "Time for a glass of water · وقت كوب ماء", message: `${day.water || 0} of ${goal} glasses today.`, contextMessage: "Waqt · water", buttons: [{ title: "💧 I drank a glass" }, { title: "In 10 min" }], silent: true }
+    : { title: "Stand up and stretch · قم وتمدد", message: "One minute: roll your shoulders, stretch your back, look far away.", contextMessage: "Waqt · stretch", buttons: [{ title: "✓ Done" }, { title: "In 10 min" }], silent: true });
+  // ring again later if nothing happens
+  await chrome.alarms.create(`body|${kind}`, { when: now + (Number(kind === "water" ? s.waterEvery : s.stretchEvery) || 45) * 60000 });
+}
+async function bodyAct(kind, snooze) {
+  const body = await getBody(), now = Date.now(), k = mzDayKey(), d = (body[k] ||= { water: 0, stretch: 0 });
+  if (snooze) body[kind === "water" ? "snoozeW" : "snoozeS"] = now + 10 * 60000;
+  else { d[kind] = (d[kind] || 0) + 1; body[kind === "water" ? "lastWater" : "lastStretch"] = now; delete body[kind === "water" ? "snoozeW" : "snoozeS"]; }
+  await chrome.storage.local.set({ body });
+}
+let schedT, bodyT;
 chrome.storage.onChanged.addListener((ch, area) => {
+  if (area === "local" && ch.body && !ch.mz) { clearTimeout(bodyT); bodyT = setTimeout(async () => scheduleBody((await load()).mz.settings), 400); return; }
   if (area !== "local" || !ch.mz) return;
   clearTimeout(schedT); schedT = setTimeout(async () => { await scheduleAll(); const { mz, pomo } = await load(); syncAmbient(pomo, mz.settings); }, 600);
 });
@@ -328,6 +359,7 @@ chrome.alarms.onAlarm.addListener(async a => {
   if (a.name === "wird") return wirdAlarm();
   if (a.name.startsWith("mix|")) return mixAlarm(a.name);
   if (a.name.startsWith("athkar|")) return athkarAlarm(a.name.split("|")[1]);
+  if (a.name.startsWith("body|")) return bodyAlarm(a.name.split("|")[1]);
 });
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.target === "offscreen" || msg?.target === "page") return; // meant for sound.html / the new tabs

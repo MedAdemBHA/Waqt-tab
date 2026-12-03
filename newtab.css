@@ -2066,3 +2066,7 @@ button.wring.sm .wring-in { display: flex; flex-direction: row; align-items: cen
 
 .bd-man { stroke-width: 2.8; }
 .wring .wring-in { direction: ltr; }
+
+/* the dock is pinned to a physical edge, so lay it out left-to-right; the panel text keeps the page language */
+.body-dock { direction: ltr; }
+.bd-panel { text-align: start; }
