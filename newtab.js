@@ -307,7 +307,9 @@ function renderView() {
   if (v === "projects") renderProjects();
   else if (v === "ideas") renderIdeas();
   else if (v === "journal") renderJournal();
-  else { renderLinks(); renderMixes(); renderToday(); }
+  // shortcuts, launchers and tasks always follow the current space, even while another tab is open,
+  // so focus mode (which shows them whatever the tab) never shows the previous space
+  renderLinks(); renderMixes(); renderToday();
 }
 
 // ---------- hero: clock + prayers ----------
@@ -2344,7 +2346,7 @@ $("#search").addEventListener("submit", e => {
   else location.href = "https://www.google.com/search?q=" + encodeURIComponent(q);
 });
 $("#settingsBtn").addEventListener("click", () => openSettings());
-$("#zenBtn").addEventListener("click", () => { S().zen = !S().zen; save(); applyLayout(); toast(T(S().zen ? "zen_on" : "zen_off")); });
+$("#zenBtn").addEventListener("click", () => { S().zen = !S().zen; save(); applyLayout(); renderSubbar(); renderView(); toast(T(S().zen ? "zen_on" : "zen_off")); });
 $("#themeBtn").addEventListener("click", () => {
   const order = ["auto", "light", "dark"], next = order[(order.indexOf(S().theme) + 1) % 3];
   vt(() => { S().theme = next; applyTheme(); }); save(); toast(next === "auto" ? T("theme_auto_t") : T("theme_t", { t: T("theme_" + next) }));
