@@ -1529,10 +1529,28 @@ function saveProject(form) {
 }
 
 // ---------- ideas board ----------
+let sk = null, skSpace = null, skMine = false;
+function ideasHead(mode) {
+  const sp0 = SPACE();
+  return `<div class="view-head"><h2>${esc(sp0.emoji)} ${esc(sp0.name)} <span class="muted">· ${esc(T("ideas_title"))}</span></h2>
+    <div class="row" style="gap:10px">${mode === "cards" ? `<span class="mono-label">${esc(T("drag_hint"))}</span>` : `<span class="mono-label">${esc(T("sk_hint"))}</span>`}
+    <div class="seg ideas-mode" role="tablist"><button role="tab" data-act="ideas-mode" data-m="cards" aria-selected="${mode === "cards"}">🗂️ ${esc(T("sk_cards"))}</button><button role="tab" data-act="ideas-mode" data-m="sketch" aria-selected="${mode === "sketch"}">✏️ ${esc(T("sk_sketch"))}</button></div></div></div>`;
+}
 function renderIdeas() {
-  const sp = SP(), sp0 = SPACE(), proj = id => sp.projects.find(p => p.id === id);
+  const mode = S().ideasMode === "sketch" && globalThis.MZSketch ? "sketch" : "cards";
+  if (mode === "sketch") {
+    if (sk && $("#v-ideas .sk")) { $("#v-ideas .view-head").outerHTML = ideasHead(mode); if (skSpace !== S().space) { skSpace = S().space; sk.space(); } return; }
+    $("#v-ideas").innerHTML = ideasHead(mode) + `<div class="sk" id="sk"></div>`;
+    skSpace = S().space;
+    sk = MZSketch.mount($("#sk"), { T, space: () => S().space,
+      load: async () => (await store.get(["sketch"])).sketch,
+      save: d => { skMine = true; Promise.resolve(store.set({ sketch: d })).finally(() => setTimeout(() => (skMine = false), 60)); } });
+    return;
+  }
+  sk = null;
+  const sp = SP(), proj = id => sp.projects.find(p => p.id === id);
   $("#v-ideas").innerHTML = `
-    <div class="view-head"><h2>${esc(sp0.emoji)} ${esc(sp0.name)} <span class="muted">· ${esc(T("ideas_title"))}</span></h2><span class="mono-label">${esc(T("drag_hint"))}</span></div>
+    ${ideasHead(mode)}
     <div class="board">${COLS.map((c, ci) => {
       const cards = sp.ideas.filter(i => i.col === c).sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created));
       return `<section class="bcol" data-col="${c}" data-i="${ci}">
@@ -1624,6 +1642,38 @@ function noteCard(n) {
     </div>
   </article>`;
 }
+// how full a day was: wird, prayers, athkar, dhikr, water (0..5)
+function dayScore(k) { const q = dayParts(k), wg = Number(S().waterGoal) || 8; return [q.w >= 1, q.p >= 1, q.a >= 1, q.d >= 1, W().body && (body[k]?.water || 0) >= wg].filter(Boolean).length; }
+function dayDetails(k, all, todos, tdone) {
+  const q = dayParts(k), ar = S().lang === "ar", goal = Number(S().wird.goal) || 10, wg = Number(S().waterGoal) || 8, bd = body[k] || {}, st = stats[k] || {}, h = ath.hist?.[k] || {};
+  const nGoals = W().body ? 5 : 4, sc = dayScore(k), ses = st.sessions || 0, fm = st.focusMin || 0;
+  const kinds = {}; for (const n of all) kinds[noteKind(n)] = (kinds[noteKind(n)] || 0) + 1;
+  const tile = (cls, icon, title, val, sub, pct, extra = "") => `<div class="jd ${cls} ${pct >= 1 ? "ok" : ""}" style="--p:${Math.round(Math.min(1, pct || 0) * 100)}%">
+      <div class="jd-top"><span class="jd-ic" aria-hidden="true">${icon}</span><span class="jd-t">${esc(title)}</span>${pct >= 1 ? `<span class="jd-ok" aria-hidden="true">✓</span>` : ""}</div>
+      <b class="jd-v"><bdi>${val}</bdi></b><span class="jd-s">${sub}</span>${extra}<i class="jd-bar"></i></div>`;
+  const prayers = `<div class="jd-pills">${P.PRAYERS.map(([key, en, a]) => `<span class="${prayed[k]?.[key] ? "on" : ""}" title="${esc(ar ? a : en)}">${esc(ar ? a : en)}</span>`).join("")}</div>`;
+  const athx = `<div class="jd-pills"><span class="${h.m ? "on" : ""}">☀️ ${esc(T("jd_morning"))}</span><span class="${h.e ? "on" : ""}">🌙 ${esc(T("jd_evening"))}</span></div>`;
+  const cups = `<div class="jd-cups" aria-hidden="true">${Array.from({ length: wg }, (_, i) => `<i class="${i < (bd.water || 0) ? "on" : ""}"></i>`).join("")}</div>`;
+  const tom = ses ? `<div class="jd-tom" aria-hidden="true">${"🍅".repeat(Math.min(ses, 10))}${ses > 10 ? ` +${ses - 10}` : ""}</div>` : "";
+  const kindLine = ["win", "idea", "learn", "todo"].filter(x => kinds[x]).map(x => `${J_ICON[x]} ${digits(kinds[x])}`).join(" · ");
+  return `<section class="jdays">
+    <header class="jd-head">
+      <div class="jd-score" style="--p:${sc / nGoals}"><b><bdi>${digits(sc)}/${digits(nGoals)}</bdi></b></div>
+      <div><strong>${esc(sc >= nGoals ? T("jd_full") : T("jd_score", { n: digits(sc), t: digits(nGoals) }))}</strong>
+        <span>${esc(T("jd_sub"))}</span></div>
+    </header>
+    <div class="jd-grid">
+      ${tile("p", "🕌", T("jd_prayers"), `${digits(q.pr)}/${digits(5)}`, esc(T("jd_prayed")), q.p, prayers)}
+      ${tile("w", "📖", T("jd_quran"), digits(q.read), esc(T("jd_pages", { g: digits(goal) })), q.w)}
+      ${tile("a", "📿", T("jd_athkar"), `${digits(q.ath)}/${digits(2)}`, esc(T("jd_dhikr", { n: digits(q.dh), g: digits(DHIKR_GOAL) })), (q.a + q.d) / 2, athx)}
+      ${tile("f", "⏱️", T("jd_focus"), hm(fm), esc(T("jd_sessions", { n: digits(ses) })), null, tom)}
+      ${W().body ? tile("h", "💧", T("jd_water"), `${digits(bd.water || 0)}/${digits(wg)}`, esc(T("jd_glasses")), (bd.water || 0) / wg, cups) : ""}
+      ${W().body ? tile("s", "🧘", T("jd_stretch"), digits(bd.stretch || 0), esc(T("jd_breaks")), null) : ""}
+      ${tile("t", "☑️", T("jd_todos"), `${digits(tdone)}/${digits(todos.length)}`, esc(T("jd_done")), todos.length ? tdone / todos.length : null)}
+      ${tile("n", "📝", T("jd_notes"), digits(all.length), kindLine || esc(T("jd_written")), null)}
+    </div>
+  </section>`;
+}
 function renderJournal() {
   const today = mzDayKey(); selDay ||= today;
   if (!calMonth) { const [y, m] = selDay.split("-").map(Number); calMonth = new Date(y, m - 1, 1); }
@@ -1631,8 +1681,8 @@ function renderJournal() {
   const y = calMonth.getFullYear(), mo = calMonth.getMonth(), lead = (new Date(y, mo, 1).getDay() + 6) % 7, days = new Date(y, mo + 1, 0).getDate();
   let cells = Array.from({ length: lead }, () => `<span></span>`).join("");
   for (let d = 1; d <= days; d++) {
-    const k = mzDayKey(new Date(y, mo, d)), c = byDay[k]?.length || 0;
-    cells += `<button class="cal-day ${c ? "has" : ""} ${k === today ? "is-today" : ""} ${k === selDay && !noteQ ? "sel" : ""}" data-act="cal-day" data-day="${k}" aria-label="${k}${c ? ` · ${c}` : ""}"><span>${d}</span>${c ? `<i>${"<b></b>".repeat(Math.min(3, c))}</i>` : ""}</button>`;
+    const k = mzDayKey(new Date(y, mo, d)), c = byDay[k]?.length || 0, ds = k <= today ? dayScore(k) : 0;
+    cells += `<button style="--sc:${(ds / (W().body ? 5 : 4)).toFixed(2)}" class="cal-day ${ds ? "scored" : ""} ${ds >= (W().body ? 5 : 4) ? "full" : ""} ${c ? "has" : ""} ${k === today ? "is-today" : ""} ${k === selDay && !noteQ ? "sel" : ""}" data-act="cal-day" data-day="${k}" aria-label="${k}${c ? ` · ${c}` : ""}"><span>${d}</span>${c ? `<i>${"<b></b>".repeat(Math.min(3, c))}</i>` : ""}</button>`;
   }
   const q = noteQ.trim().toLowerCase();
   const hay = n => `${n.text} ${n.title} ${n.url} ${T("jk_" + noteKind(n))} ${noteProj(n)?.name || ""}`.toLowerCase();
@@ -1664,7 +1714,7 @@ function renderJournal() {
         <header class="jday-head">
           ${q ? `<h3>${esc(T("results", { n: all.length }))}</h3><button class="btn small ghost" data-act="j-clear">${esc(T("j_clear"))}</button>` : `<h3>${esc(selDate.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }))}</h3>${selDay === today ? `<span class="sticker s-mint">${esc(T("view_today"))}</span>` : ""}`}
         </header>
-        ${q ? "" : `<div class="jsum">${sum("🕌", `${digits(pc)}/${digits(5)}`, T("j_sum_prayers"), pc / 5)}${sum("⏱️", hm(fm), T("j_sum_focus"))}${sum("📖", digits(wr), T("j_sum_wird"), wr / (Number(S().wird.goal) || 10))}${sum("☑️", `${digits(tdone)}/${digits(todos.length)}`, T("j_sum_todos"), todos.length ? tdone / todos.length : null)}</div>
+        ${q ? "" : dayDetails(selDay, all, todos, tdone)}${q ? "" : `
         <form class="jcompose" data-form="jnote">
           ${kindPicker(jKind, "j-kind")}
           <textarea id="jnoteInput" dir="auto" rows="2" maxlength="4000" placeholder="${esc(T("j_ph_" + jKind))}" aria-label="${esc(T("j_ph_" + jKind))}"></textarea>
@@ -2116,6 +2166,7 @@ const A = {
   "bd-water": el => bodyLog("water", Number(el.dataset.n) || 1),
   "bd-stretch": () => bodyLog("stretch", 1),
   "bd-snooze": el => { body[el.dataset.k === "water" ? "snoozeW" : "snoozeS"] = Date.now() + 10 * 60000; saveBody(); renderBody(true); },
+  "ideas-mode": el => { S().ideasMode = el.dataset.m; save(); renderIdeas(); },
   "wird-path": () => { wirdOpen = !wirdOpen; renderWird(); requestAnimationFrame(fitVerse); },
   "j-clear": () => { noteQ = ""; renderJournal(); },
   "note-edit": el => { noteEdit = el.dataset.id; renderJournal(); },
@@ -2174,6 +2225,7 @@ document.addEventListener("keydown", e => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
   if (e.key === "Enter" && document.activeElement?.classList.contains("idea")) { openIdea(document.activeElement.dataset.id); return; }
   if (typing || $("#overlay").innerHTML) return;
+  if (e.defaultPrevented || document.activeElement?.closest?.(".sk")) return;
   if (e.altKey && /^Digit[1-9]$/.test(e.code)) { const sp = mz.spaces[Number(e.code.slice(5)) - 1]; if (sp) { e.preventDefault(); setSpace(sp.id); } return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "/") { e.preventDefault(); $("#q").focus(); }
@@ -2559,6 +2611,7 @@ fancyAll(document);
       renderFs(); if (document.activeElement?.id !== "pomoTask") renderPomo(); else updatePomoLive(); }
     if (ch.yt) { yt = ch.yt.newValue || {}; renderYt(); }
     if (ch.stats) { stats = ch.stats.newValue || {}; renderPomo(); renderFs(); }
+    if (ch.sketch && !skMine && sk) sk.refresh(ch.sketch.newValue);
     if (ch.body && !bodyMine) { body = ch.body.newValue || {}; renderBody(true); renderWird(); }
     if (ch.prayed) { prayed = ch.prayed.newValue || {}; renderHero(); renderWird(); }
     if (ch.notes) { notes = ch.notes.newValue || []; renderSubbar(); if (S().view === "journal" && !$("#overlay").children.length && document.activeElement?.id !== "jq") renderJournal(); }
