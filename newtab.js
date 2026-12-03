@@ -370,17 +370,29 @@ async function loadVerse(n) {
   try { player.data = await fetchAyah(n); } catch { if (player.data) toast(T("verse_failed")); }
   if (player.data) renderPlayer(); else renderReminder();
 }
+// Jump to any surah and ayah; the daily verse is one tap away.
+let versePick = false;
+function versePicker(v, isDay) {
+  const ar = S().lang === "ar", s = v.surahNum || 1, max = MZ_SURAHS[s - 1][2];
+  return `<form class="verse-pick" data-form="verse-go">
+    <label class="field">${esc(T("vp_surah"))}<select id="vpS">${MZ_SURAHS.map(([a, e, c], i) => `<option value="${i + 1}" ${i + 1 === s ? "selected" : ""}>${digits(i + 1)} · ${esc(ar ? a : `${e} · ${a}`)}</option>`).join("")}</select></label>
+    <label class="field vp-ayah"><span>${esc(T("vp_ayah"))} <small id="vpMax">/ ${digits(max)}</small></span><input id="vpA" type="number" min="1" max="${max}" value="${v.ayah || 1}" inputmode="numeric"></label>
+    <div class="vp-actions"><button class="btn primary small">${esc(T("vp_go"))}</button>${isDay ? "" : `<button type="button" class="btn small" data-act="verse-today">${esc(T("vp_today"))}</button>`}</div>
+  </form>`;
+}
 function renderPlayer() { // the verse as a mushaf page: surah band, details, where it sits in the Quran
   const v = player.data, a = player.audio, reciting = a && !a.paused, isDay = v.n === dayAyah(), ar = S().lang === "ar";
   const n = x => digits(x), hizb = Math.ceil((v.hq || 0) / 4);
   const fact = (label, val, of, pct) => `<div class="fact"><span>${esc(label)}</span><b>${n(val)}<small> / ${n(of)}</small></b><i style="--p:${Math.max(3, Math.min(100, pct))}%"></i></div>`;
   const el = $("#verse"); el.className = `card verse mushaf${reciting ? " reciting" : ""}`;
   el.innerHTML = `
-    <header class="surah-band"><h2 lang="ar" dir="rtl">${esc(v.surahAr)}</h2></header>
+    <header class="surah-band"><button type="button" class="band-btn" data-act="verse-pick" aria-expanded="${versePick}" title="${esc(T("vp_pick"))}"><h2 lang="ar" dir="rtl">${esc(v.surahAr)}</h2><span class="band-caret" aria-hidden="true">▾</span></button></header>
+    ${versePick ? versePicker(v, isDay) : ""}
     <div class="mushaf-meta">
       <span class="sticker ${isDay ? "s-lilac" : "s-mint"}">${esc(isDay ? T("verse_day") : T("reading"))}</span>
       <span class="meta-line">${ar ? `<b lang="ar">${esc(v.surahAr)}</b> · ${esc(digits(v.surahNum))}` : `<b>${esc(v.surahEn)}</b>${v.surahTr ? ` · ${esc(v.surahTr)}` : ""}`}${v.rev ? ` · ${esc(T(v.rev === "Medinan" ? "medinan" : "meccan"))}` : ""}${v.sajda ? ` · <span class="sajda">۩ ${esc(T("sajda"))}</span>` : ""}</span>
       <span class="row">
+        <button class="icon-btn small" data-act="verse-pick" aria-label="${esc(T("vp_pick"))}" title="${esc(T("vp_pick"))}" aria-expanded="${versePick}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h10M5 18h6"/><circle cx="18" cy="17" r="3"/><path d="M20.2 19.2L22 21"/></svg></button>
         <button class="icon-btn small" data-act="verse-copy" aria-label="${esc(T("copy"))}" title="${esc(T("copy"))}">${ICON.copy}</button>
         <a class="icon-btn small" href="https://quran.com/${v.surahNum}/${v.ayah}" target="_blank" rel="noopener" aria-label="${esc(T("read"))}" title="${esc(T("read"))}">${ICON.open}</a>
       </span>
@@ -1645,6 +1657,8 @@ const A = {
   "ayah-prev": async () => { const was = player.audio && !player.audio.paused; stopAudio(); await loadVerse(player.n - 1); if (was) playAyah(); },
   "ayah-next": async () => { const was = player.audio && !player.audio.paused; stopAudio(); await loadVerse(player.n + 1); if (was) playAyah(); },
   "ayah-loop": el => { player.loop = el.checked; },
+  "verse-pick": () => { versePick = !versePick; if (player.data) renderPlayer(); if (versePick) setTimeout(() => $("#vpS")?.focus(), 30); },
+  "verse-today": async () => { versePick = false; stopAudio(); await loadVerse(dayAyah()); },
   "verse-copy": async () => { const v = player.data; if (!v) return; try { await navigator.clipboard.writeText(`${v.ar}\n\n${v.tr}\n— ${v.surahEn} ${v.surahNum}:${v.ayah}`); toast(T("verse_copied")); } catch { toast(T("copy_failed")); } },
   "reminder-next": () => { reminderShift++; renderReminder(); },
   "wird-log": el => logPages(Number(el.dataset.n)),
@@ -1769,6 +1783,7 @@ document.addEventListener("keydown", e => {
 document.addEventListener("submit", e => {
   const f = e.target.closest("form[data-form]"); if (!f) return; e.preventDefault();
   const k = f.dataset.form, sp = SP();
+  if (k === "verse-go") { const s = Number($("#vpS").value) || 1, a = Number($("#vpA").value) || 1; versePick = false; stopAudio(); loadVerse(mzAyahN(s, a)); return; }
   if (k === "task") { const v = $("#taskInput").value.trim(); if (!v) return; fresh = newId(); sp.tasks.push({ id: fresh, text: v.slice(0, 200), done: false, created: Date.now() }); save(); renderToday(); $("#taskInput").focus(); }
   if (k === "link") { const url = fixUrl($("#linkUrl").value), title = $("#linkTitle").value.trim(); if (!url) { toast(T("bad_url")); return; } fresh = newId(); sp.links.push({ id: fresh, title: title.slice(0, 30), url }); addingLink = false; save(); renderLinks(); }
   if (k === "project") saveProject(f);
@@ -1804,6 +1819,7 @@ document.addEventListener("submit", e => {
 });
 document.addEventListener("change", e => {
   const t = e.target;
+  if (t.id === "vpS") { const max = MZ_SURAHS[(Number(t.value) || 1) - 1][2], a = $("#vpA"); a.max = max; a.value = 1; $("#vpMax").textContent = "/ " + digits(max); }
   if (t.dataset.task) { const task = SP().tasks.find(x => x.id === t.dataset.task); if (task) { task.done = t.checked; save(); renderToday(); } }
   else if (t.dataset.widget) widgetChanged(t.dataset.widget, t.checked);
   else if (t.dataset.set) settingChanged(t.dataset.set, t.type === "checkbox" ? t.checked : t.value);

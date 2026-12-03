@@ -1691,3 +1691,20 @@ html.photo-bg .page-bg canvas { display: none; }
 html.photo-bg .page-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 78%, transparent), color-mix(in srgb, var(--bg) 25%, transparent) 40%, transparent 70%); }
 html.photo-bg[data-theme="dark"] .page-bg { filter: brightness(.55); }
 @media (prefers-color-scheme: dark) { html.photo-bg:not([data-theme="light"]) .page-bg { filter: brightness(.55); } }
+
+/* verse: bigger Quran text, and a surah / ayah picker under the surah band */
+.verse .ar { font-size: clamp(30px, 2.9vw, 42px); line-height: 1.9; }
+.verse .tr { font-size: 16px; }
+body.zen .verse .ar { font-size: clamp(32px, 4.8vh, 52px); }
+@media (max-height: 980px) { body.zen .verse .ar { font-size: clamp(30px, 4.3vh, 42px); } }
+.surah-band .band-btn { all: unset; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; cursor: pointer; }
+.surah-band .band-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; border-radius: 8px; }
+.band-caret { font-size: 14px; opacity: .55; transition: transform .2s; }
+.band-btn[aria-expanded="true"] .band-caret { transform: rotate(180deg); }
+.band-btn:hover .band-caret { opacity: 1; }
+.verse .icon-btn svg path, .verse .icon-btn svg circle { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.verse-pick { display: grid; grid-template-columns: minmax(0, 2fr) minmax(90px, 1fr) auto; gap: 10px; align-items: end; padding: 12px; border-radius: 14px; background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--ink) 18%, transparent); animation: pop-in .18s var(--ease); }
+.verse-pick .field { margin: 0; }
+.verse-pick .vp-ayah small { color: var(--muted); font-weight: 500; }
+.verse-pick .vp-actions { display: flex; gap: 6px; }
+@media (max-width: 640px) { .verse-pick { grid-template-columns: 1fr 1fr; } .verse-pick .vp-actions { grid-column: 1 / -1; } }

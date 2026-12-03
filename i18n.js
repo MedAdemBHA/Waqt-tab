@@ -388,3 +388,7 @@ Object.assign(MZ_I18N.ar, { ob_text1: "كل تبويب جديد يعرض أوق�
 Object.assign(MZ_I18N.en, { page_bg: "Home background", page_bg_auto: "Follows the time" });
 Object.assign(MZ_I18N.fr, { page_bg: "Fond de l'accueil", page_bg_auto: "Suit l'heure" });
 Object.assign(MZ_I18N.ar, { page_bg: "خلفية الصفحة الرئيسية", page_bg_auto: "يتبع الوقت" });
+
+Object.assign(MZ_I18N.en, { vp_pick: "Choose surah and ayah", vp_surah: "Surah", vp_ayah: "Ayah", vp_go: "Go", vp_today: "Today's verse" });
+Object.assign(MZ_I18N.fr, { vp_pick: "Choisir la sourate et le verset", vp_surah: "Sourate", vp_ayah: "Verset", vp_go: "Aller", vp_today: "Verset du jour" });
+Object.assign(MZ_I18N.ar, { vp_pick: "اختر السورة والآية", vp_surah: "السورة", vp_ayah: "الآية", vp_go: "اذهب", vp_today: "آية اليوم" });
