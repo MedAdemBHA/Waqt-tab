@@ -6,6 +6,13 @@
 
 <sub>All screenshots use demo data.</sub>
 
+## Watch it (2 minutes)
+
+A 2-minute walkthrough of the real app, with Arabic captions and music: prayer times, the verse, launchers, spaces, the Pomodoro timer, focus mode with its scenes and rain, the journal, the sketch board, tools and setting up with AI.
+
+- [Waqt.mp4](promo/Waqt.mp4): 16:9, for YouTube ([chapters](promo/Waqt-chapters.txt))
+- [Waqt-9x16.mp4](promo/Waqt-9x16.mp4): vertical, for Reels, TikTok and Shorts
+
 ## A look around
 
 | Dark mode | Arabic, right to left |
@@ -50,14 +57,14 @@ Three short steps the first time: say hello, set your city (or tap **Use my loca
 
 **From the zip**
 
-1. Run `python3 tools/build.py`, or take `dist/waqt-chrome-1.3.0.zip` if it's already there, and unzip it into a folder.
+1. Download [`release/waqt-chrome-1.3.0.zip`](release/waqt-chrome-1.3.0.zip) (or run `python3 tools/build.py` to build it into `dist/`), and unzip it into a folder.
 2. Open `chrome://extensions` and turn on **Developer mode** (top right).
 3. Click **Load unpacked** and choose the unzipped folder.
 4. Open a new tab and follow the three steps.
 
 **From this folder (for development)**: do steps 2–3 and choose this folder. After changing files, click the reload arrow ↻ on the Waqt card in `chrome://extensions`.
 
-**Firefox**: open `about:debugging` → This Firefox → Load Temporary Add-on, and pick `dist/waqt-firefox-1.3.0.zip`.
+**Firefox**: open `about:debugging` → This Firefox → Load Temporary Add-on, and pick [`release/waqt-firefox-1.3.0.zip`](release/waqt-firefox-1.3.0.zip).
 
 **Set it up in 2 minutes with AI**: Settings → ✨ **Set up with AI** → *Copy prompt*. Paste it into Claude, ChatGPT, Gemini or any free AI chat, answer its few questions (what you do, your projects, the sites you use daily, your city), then paste its reply back into Waqt. You see what will be added before anything changes. It fills your spaces, shortcuts, projects, launchers, tasks, ideas and prayer city. It only adds, never deletes, and Waqt itself sends nothing anywhere.
 
@@ -74,6 +81,9 @@ Optional: Settings → Your data → **Import** a setup file (a JSON export from
 - **Painted page background**: the same time-of-day landscape rises softly behind the page, dimmed in dark mode. Settings → Page background can switch it to plain.
 - **Journal**: on any website, click the Waqt toolbar button or press **Alt+Shift+S** to save the link, the time, a note and a screenshot. The Journal view shows a calendar and a timeline of the chosen day, with search.
 - **Spaces**: Work, Personal or your own, each with its own shortcuts, launchers, projects, ideas, tasks and notes. `Alt+1…9` switches.
+- **Sketch board**: a small hand-drawn whiteboard for ideas, with pen, shapes, arrows, text and sticky notes.
+- **Tools**: a scratchpad that saves as you type and a colour picker with a saved palette, in a drawer on the new tab and in the toolbar popup.
+- **Body breaks**: log glasses of water and take short stretch breaks from a small dock on the page.
 - **Projects and ideas**: project cards with their links and **Open all**, and an ideas board (Ideas → Next → Building → Shipped) with drag and drop.
 - **Keys**: `/` search · `F` full-screen timer · `T` `P` `I` `J` views · `Alt+1…9` spaces · `Esc` close.
 
@@ -96,6 +106,8 @@ Everything stays in `chrome.storage.local` on your computer: no account, no anal
 | `newtab.html`, `newtab.css`, `newtab.js` | The new tab page |
 | `scenes.js` | The painted scenes for the timer and the page background |
 | `athkar.js` | Athkar and tasbih texts |
+| `sketch.js` | The sketch board |
+| `kit.js` | Tools: scratchpad and colour picker |
 | `popup.html`, `popup.css`, `popup.js` | "Save to Waqt" toolbar popup (journal) |
 | `background.js` | Timer, prayer and athan, wird reminder, launchers, sounds, YouTube |
 | `sound.html`, `sound.js` | Plays the athan, focus noise and music |
@@ -105,3 +117,5 @@ Everything stays in `chrome.storage.local` on your computer: no account, no anal
 | `youtube.js` | Playlist progress on youtube.com |
 | `tools/build.py` | Builds the Chrome and Firefox zips |
 | `screenshots/` | Images for this README (demo data) |
+| `release/` | Ready-to-install Chrome and Firefox zips |
+| `promo/` | The walkthrough videos |
